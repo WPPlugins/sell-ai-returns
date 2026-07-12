@@ -1,0 +1,693 @@
+/*
+ * Sell.AI Returns — Admin styles
+ *
+ * Loaded as fallback when Sell.AI Chatbot (which provides the shared .sa-*
+ * design-system stylesheet) is NOT active.  When the Chatbot IS active its
+ * stylesheet is used instead (see SellAI_Returns_Plugin::enqueue_admin_assets).
+ *
+ * Class prefixes:
+ *   .sa-*                  Shared Sell.AI design system
+ *   .sellai-returns-*      Plugin-specific components
+ */
+
+/* ── CSS variables ──────────────────────────────────────────────────────────── */
+
+:root {
+	--sa-accent:  #D4855E;
+	--sa-accent-hover: #c07148;
+	--sa-text:    #000000;
+	--sa-bg:      #EFEFEF;
+	--sa-surface: #FFFFFF;
+	--sa-border:  #e0e0e0;
+	--sa-radius:  6px;
+	--sa-shadow:  0 1px 4px rgba(0,0,0,.08);
+}
+
+/* ── Topbar ─────────────────────────────────────────────────────────────────── */
+
+.sa-topbar {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	background: var(--sa-surface);
+	border: 1px solid var(--sa-border);
+	border-radius: var(--sa-radius);
+	padding: 14px 20px;
+	margin: 16px 0 20px;
+	box-shadow: var(--sa-shadow);
+}
+
+.sa-topbar-left {
+	display: flex;
+	align-items: center;
+	gap: 14px;
+	flex-wrap: wrap;
+}
+
+.sa-topbar-logo {
+	width: 36px;
+	height: 36px;
+	background: var(--sa-accent);
+	color: #fff;
+	border-radius: 50%;
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	font-weight: 700;
+	font-size: 16px;
+	flex-shrink: 0;
+}
+
+.sa-topbar h1 {
+	margin: 0;
+	font-size: 18px;
+	font-weight: 700;
+	line-height: 1.3;
+}
+
+.sa-topbar-back {
+	color: var(--sa-accent);
+	text-decoration: none;
+	font-size: 13px;
+	font-weight: 600;
+}
+
+.sa-topbar-back:hover {
+	color: var(--sa-accent-hover);
+}
+
+/* ── Cards ──────────────────────────────────────────────────────────────────── */
+
+.sa-card {
+	background: var(--sa-surface);
+	border: 1px solid var(--sa-border);
+	border-radius: var(--sa-radius);
+	padding: 20px 24px;
+	margin-bottom: 20px;
+	box-shadow: var(--sa-shadow);
+}
+
+.sa-card h2 {
+	font-size: 14px;
+	font-weight: 700;
+	text-transform: uppercase;
+	letter-spacing: .05em;
+	color: #555;
+	margin: 0 0 16px;
+	padding-bottom: 10px;
+	border-bottom: 1px solid var(--sa-border);
+}
+
+/* ── Badges & pills ─────────────────────────────────────────────────────────── */
+
+.sa-badge {
+	display: inline-block;
+	padding: 2px 8px;
+	border-radius: 3px;
+	font-size: 11px;
+	font-weight: 600;
+	line-height: 1.5;
+	white-space: nowrap;
+}
+
+.sa-pill {
+	display: inline-block;
+	background: var(--sa-bg);
+	color: #666;
+	padding: 2px 8px;
+	border-radius: 20px;
+	font-size: 11px;
+	font-weight: 600;
+	vertical-align: middle;
+}
+
+/* ── Buttons ────────────────────────────────────────────────────────────────── */
+
+.sa-btn {
+	display: inline-flex;
+	align-items: center;
+	gap: 6px;
+	padding: 7px 16px;
+	border-radius: 4px;
+	font-size: 13px;
+	font-weight: 600;
+	cursor: pointer;
+	text-decoration: none;
+	border: 1px solid transparent;
+	transition: background .15s, color .15s, border-color .15s;
+	font-family: inherit;
+	line-height: 1.4;
+}
+
+.sa-btn--primary {
+	background: var(--sa-accent);
+	color: #fff;
+	border-color: var(--sa-accent);
+}
+
+.sa-btn--primary:hover {
+	background: var(--sa-accent-hover);
+	border-color: var(--sa-accent-hover);
+	color: #fff;
+}
+
+.sa-btn--secondary {
+	background: #f6f7f7;
+	color: #2c3338;
+	border-color: #c3c4c7;
+}
+
+.sa-btn--secondary:hover {
+	background: #f0f0f1;
+	color: #2c3338;
+}
+
+.sa-btn--danger {
+	background: #c0392b;
+	color: #fff;
+	border-color: #c0392b;
+}
+
+.sa-btn--danger:hover {
+	background: #a93226;
+	border-color: #a93226;
+	color: #fff;
+}
+
+.sa-btn--ghost {
+	background: transparent;
+	color: var(--sa-accent);
+	border-color: var(--sa-accent);
+}
+
+.sa-btn--ghost:hover {
+	background: rgba(212,133,94,.08);
+}
+
+/* ── Health items (used in license admin) ───────────────────────────────────── */
+
+.sa-health-item {
+	display: flex;
+	align-items: center;
+	gap: 10px;
+	padding: 8px 0;
+	border-bottom: 1px solid var(--sa-border);
+}
+
+.sa-health-item:last-child {
+	border-bottom: none;
+}
+
+.sa-health-icon {
+	font-size: 18px;
+	width: 24px;
+	text-align: center;
+	flex-shrink: 0;
+}
+
+.sa-health-label {
+	font-weight: 600;
+	font-size: 13px;
+	flex: 1;
+}
+
+.sa-health-value {
+	font-size: 13px;
+	color: #555;
+}
+
+/* ── Banners ────────────────────────────────────────────────────────────────── */
+
+.sa-banner {
+	padding: 14px 18px;
+	border-radius: var(--sa-radius);
+	margin-bottom: 16px;
+	font-size: 13px;
+	line-height: 1.5;
+}
+
+.sa-banner--info {
+	background: #e8f4fc;
+	border: 1px solid #b3d9f5;
+	color: #1a5276;
+}
+
+.sa-banner--warning {
+	background: #fef9e7;
+	border: 1px solid #f9e79f;
+	color: #7d6608;
+}
+
+/* ══════════════════════════════════════════════════════════════════════════════
+   PLUGIN-SPECIFIC: .sellai-returns-*
+══════════════════════════════════════════════════════════════════════════════ */
+
+/* ── Admin wrap ─────────────────────────────────────────────────────────────── */
+
+.sellai-returns-admin-wrap {
+	max-width: 1400px;
+}
+
+/* ── Detail layout (two-column) ─────────────────────────────────────────────── */
+
+.sellai-returns-detail-layout {
+	display: grid;
+	grid-template-columns: 1fr 360px;
+	gap: 20px;
+	align-items: start;
+	margin-top: 4px;
+}
+
+@media screen and (max-width: 1100px) {
+	.sellai-returns-detail-layout {
+		grid-template-columns: 1fr;
+	}
+}
+
+/* ── Info table (inside detail cards) ───────────────────────────────────────── */
+
+.sellai-returns-info-table {
+	border-collapse: collapse;
+	width: 100%;
+	margin-bottom: 8px;
+}
+
+.sellai-returns-info-table th {
+	font-weight: 600;
+	font-size: 13px;
+	color: #555;
+	text-align: left;
+	white-space: nowrap;
+	padding: 5px 16px 5px 0;
+	vertical-align: top;
+	width: 160px;
+}
+
+.sellai-returns-info-table td {
+	font-size: 13px;
+	padding: 5px 0;
+	vertical-align: top;
+}
+
+/* ── Description block ──────────────────────────────────────────────────────── */
+
+.sellai-returns-admin-wrap .sellai-returns-description {
+	display: block;
+	background: #fafafa;
+	border: 1px solid var(--sa-border, #ddd);
+	border-radius: 4px;
+	padding: 10px 14px;
+	font-size: 13px;
+	line-height: 1.6;
+	color: #2c3338;
+	white-space: pre-wrap;
+	word-break: break-word;
+	text-align: left !important;
+}
+
+/* ── Notes ──────────────────────────────────────────────────────────────────── */
+
+.sellai-returns-notes {
+	margin-bottom: 16px;
+}
+
+.sellai-returns-note {
+	border: 1px solid var(--sa-border);
+	border-radius: 4px;
+	padding: 10px 14px;
+	margin-bottom: 10px;
+	background: #fafafa;
+}
+
+.sellai-returns-note-meta {
+	font-size: 11px;
+	color: #888;
+	margin-bottom: 6px;
+}
+
+.sellai-returns-note-badge {
+	display: inline-block;
+	background: #e8f4fc;
+	color: #1a5276;
+	padding: 1px 6px;
+	border-radius: 3px;
+	font-size: 10px;
+	font-weight: 600;
+	margin-left: 4px;
+}
+
+.sellai-returns-note-content {
+	font-size: 13px;
+	line-height: 1.5;
+	color: #2c3338;
+}
+
+.sellai-returns-note-actions {
+	margin-top: 8px;
+}
+
+.sellai-returns-note-actions .sellai-returns-delete-link {
+	font-size: 11px;
+	color: #c0392b;
+	cursor: pointer;
+	background: none;
+	border: none;
+	padding: 0;
+	text-decoration: underline;
+}
+
+/* ── Status timeline ────────────────────────────────────────────────────────── */
+
+.sellai-returns-timeline {
+	list-style: none;
+	margin: 0;
+	padding: 0;
+}
+
+.sellai-returns-timeline-item {
+	display: flex;
+	gap: 12px;
+	padding-bottom: 16px;
+	position: relative;
+}
+
+.sellai-returns-timeline-item:not(:last-child)::before {
+	content: '';
+	position: absolute;
+	left: 7px;
+	top: 16px;
+	bottom: 0;
+	width: 2px;
+	background: var(--sa-border);
+}
+
+.sellai-returns-timeline-dot {
+	width: 16px;
+	height: 16px;
+	border-radius: 50%;
+	background: var(--sa-accent);
+	flex-shrink: 0;
+	margin-top: 2px;
+}
+
+.sellai-returns-timeline-content {
+	flex: 1;
+	min-width: 0;
+}
+
+.sellai-returns-timeline-title {
+	font-size: 13px;
+	font-weight: 600;
+	margin-bottom: 2px;
+}
+
+.sellai-returns-timeline-meta {
+	font-size: 11px;
+	color: #888;
+}
+
+.sellai-returns-timeline-note {
+	font-size: 12px;
+	color: #555;
+	margin-top: 4px;
+	padding: 4px 8px;
+	background: #f6f6f6;
+	border-left: 3px solid var(--sa-border);
+	border-radius: 0 3px 3px 0;
+}
+
+/* ── Products grid ──────────────────────────────────────────────────────────── */
+
+.sellai-returns-products-grid {
+	display: grid;
+	grid-template-columns: repeat(auto-fill, minmax(160px, 1fr));
+	gap: 12px;
+}
+
+.sellai-returns-product-card {
+	border: 1px solid var(--sa-border);
+	border-radius: var(--sa-radius);
+	overflow: hidden;
+	background: #fafafa;
+}
+
+.sellai-returns-product-thumb {
+	aspect-ratio: 1;
+	background: #f0f0f0;
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	overflow: hidden;
+}
+
+.sellai-returns-product-thumb img {
+	width: 100%;
+	height: 100%;
+	object-fit: cover;
+}
+
+.sellai-returns-product-thumb .dashicons {
+	font-size: 36px;
+	color: #c8c8c8;
+}
+
+.sellai-returns-product-info {
+	padding: 8px 10px;
+}
+
+.sellai-returns-product-name {
+	font-size: 12px;
+	font-weight: 600;
+	color: #1a1a1a;
+	line-height: 1.4;
+	margin-bottom: 4px;
+	word-break: break-word;
+}
+
+.sellai-returns-product-meta {
+	font-size: 11px;
+	color: #888;
+	margin-bottom: 2px;
+}
+
+.sellai-returns-product-price {
+	font-size: 12px;
+	font-weight: 700;
+	color: var(--sa-accent);
+	margin-top: 4px;
+}
+
+/* ── Attachments grid ───────────────────────────────────────────────────────── */
+
+.sellai-returns-attachments-grid {
+	display: grid;
+	grid-template-columns: repeat(4, 1fr);
+	gap: 12px;
+}
+
+@media screen and (max-width: 900px) {
+	.sellai-returns-attachments-grid {
+		grid-template-columns: repeat(2, 1fr);
+	}
+}
+
+.sellai-returns-attachment-item {
+	display: flex;
+	flex-direction: column;
+	gap: 6px;
+}
+
+.sellai-returns-attachment-preview {
+	display: block;
+	aspect-ratio: 1;
+	border-radius: 4px;
+	overflow: hidden;
+	background: #f0f0f0;
+	border: 1px solid var(--sa-border);
+	display: flex;
+	align-items: center;
+	justify-content: center;
+}
+
+.sellai-returns-attachment-preview--image img {
+	width: 100%;
+	height: 100%;
+	object-fit: cover;
+}
+
+.sellai-returns-attachment-preview--doc .dashicons {
+	font-size: 32px;
+	color: #aaa;
+}
+
+.sellai-returns-attachment-info {
+	font-size: 11px;
+	min-width: 0;
+	display: flex;
+	flex-direction: column;
+	gap: 2px;
+}
+
+.sellai-returns-attachment-info a {
+	word-break: break-all;
+	color: var(--sa-accent);
+	font-size: 11px;
+}
+
+.sellai-returns-attachment-info a:hover {
+	color: var(--sa-accent-hover);
+}
+
+.sellai-returns-attachment-info small {
+	color: #888;
+}
+
+/* ── Delete link (confirm dialog trigger) ───────────────────────────────────── */
+
+a.sellai-returns-delete-link {
+	color: #c0392b;
+}
+
+a.sellai-returns-delete-link:hover {
+	color: #922b21;
+}
+
+/* ── Pro gate — installed but unlicensed ────────────────────────────────────── */
+
+.sellai-pro-gate-card {
+	position: relative;
+	overflow: hidden;
+}
+
+.sellai-pro-gate-body {
+	opacity: .3;
+	pointer-events: none;
+	user-select: none;
+	filter: blur(1.5px);
+}
+
+.sellai-pro-gate-overlay {
+	position: absolute;
+	inset: 0;
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	justify-content: center;
+	gap: 8px;
+	background: rgba(255,255,255,.80);
+	border-radius: var(--sa-radius);
+	z-index: 2;
+	text-align: center;
+	padding: 20px 16px;
+}
+
+.sellai-pro-gate-overlay p {
+	margin: 0;
+	line-height: 1.4;
+}
+
+/* ── Pro installed notice (dashboard / list view) ───────────────────────────── */
+
+.sellai-pro-notice {
+	display: flex;
+	align-items: center;
+	gap: 12px;
+	padding: 11px 16px;
+	background: #fff8f0;
+	border: 1px solid #f5c89a;
+	border-left: 4px solid var(--sa-accent);
+	border-radius: 0 var(--sa-radius) var(--sa-radius) 0;
+	margin-bottom: 16px;
+	font-size: 13px;
+	color: #555;
+}
+
+.sellai-pro-notice > div {
+	flex: 1;
+}
+
+.sellai-pro-notice strong {
+	color: #2c3338;
+}
+
+a.sellai-pro-activate-btn {
+	display: inline-block;
+	background: var(--sa-accent);
+	color: #fff !important;
+	padding: 5px 14px;
+	border-radius: 4px;
+	text-decoration: none !important;
+	font-size: 12px;
+	font-weight: 600;
+	white-space: nowrap;
+	flex-shrink: 0;
+}
+
+a.sellai-pro-activate-btn:hover {
+	background: var(--sa-accent-hover);
+}
+
+/* ── Upgrade banner (Pro not installed) ─────────────────────────────────────── */
+
+.sellai-upgrade-banner {
+	display: flex;
+	align-items: flex-start;
+	gap: 10px;
+	padding: 10px 14px;
+	background: #fdf6f0;
+	border: 1px solid #f5c89a;
+	border-radius: var(--sa-radius);
+	font-size: 13px;
+	color: #555;
+	margin-bottom: 12px;
+}
+
+.sellai-upgrade-icon {
+	font-size: 16px;
+	flex-shrink: 0;
+	line-height: 1.5;
+}
+
+.sellai-upgrade-body {
+	flex: 1;
+}
+
+.sellai-upgrade-body a {
+	color: var(--sa-accent);
+	font-weight: 600;
+	text-decoration: none;
+}
+
+.sellai-upgrade-body a:hover {
+	text-decoration: underline;
+}
+
+/* ── Pro status card (Licencja tab) ─────────────────────────────────────────── */
+
+.sellai-pro-status-row {
+	display: flex;
+	align-items: center;
+	gap: 10px;
+	padding: 14px 0;
+	border-bottom: 1px solid var(--sa-border);
+	font-size: 13px;
+}
+
+.sellai-pro-status-row:last-child {
+	border-bottom: none;
+}
+
+.sellai-pro-status-icon {
+	width: 28px;
+	height: 28px;
+	border-radius: 50%;
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	font-size: 14px;
+	flex-shrink: 0;
+}
+
+.sellai-pro-status-icon--ok  { background: #d1fae5; }
+.sellai-pro-status-icon--warn { background: #fef3c7; }
+.sellai-pro-status-icon--off  { background: #f3f4f6; }
