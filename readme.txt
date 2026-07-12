@@ -1,10 +1,10 @@
-=== Sell.AI Returns ===
+=== Sell.AI Returns - Zwroty i Reklamacje ===
 Contributors: creatywniwsiecipl
 Tags: woocommerce, returns, refunds, complaints, consumer-rights
 Requires at least: 6.4
 Tested up to: 7.0
 Requires PHP: 8.1
-Stable tag: 1.5.3
+Stable tag: 1.5.4
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -67,6 +67,9 @@ Basic multisite support is included. Each site in the network has its own settin
 3. Request detail view
 
 == Changelog ==
+
+= 1.5.4 =
+* Renamed the plugin display name to "Sell.AI Returns - Zwroty i Reklamacje" for clarity in Polish search results (plugin slug and text domain are unchanged).
 
 = 1.5.3 =
 * Added a `sellai_returns_after_request_deleted` action, fired when a request is permanently deleted, so Sell.AI Returns Pro can clean up its own per-request data (see Pro changelog).
