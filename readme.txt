@@ -1,72 +1,75 @@
 === Sell.AI Returns - Zwroty i Reklamacje ===
 Contributors: creatywniwsiecipl
-Tags: woocommerce, returns, refunds, complaints, consumer-rights
+Tags: woocommerce, zwroty, reklamacje, rękojmia, sklep
 Requires at least: 6.4
 Tested up to: 7.0
 Requires PHP: 8.1
-Stable tag: 1.5.4
+Stable tag: 1.5.5
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
-AI-powered returns and complaints management for WooCommerce. Compliant with Polish consumer law and EU Directive 2023/2673.
+Kompletny system zwrotów i reklamacji dla WooCommerce, zgodny z polskim prawem konsumenckim i dyrektywą UE 2023/2673.
 
 == Description ==
 
-**Sell.AI Returns** gives WooCommerce store owners a complete system for handling product returns (odstąpienie od umowy) and complaints (reklamacja / rękojmia) in compliance with Polish consumer law.
+**Sell.AI Returns** to kompletny system obsługi zwrotów (odstąpienie od umowy) i reklamacji (rękojmia) dla sklepów WooCommerce, zgodny z polskim prawem konsumenckim.
 
-= Free plan features =
+= Funkcje w wersji darmowej =
 
-* Customer-facing return/complaint request form
-* Admin panel for managing and resolving requests
-* Automated email notifications (customer + merchant)
-* PDF confirmation document generation
-* Status tracking with customisable statuses
-* WooCommerce order integration
-* HPOS (High-Performance Order Storage) compatible
-* Cart and Checkout Blocks compatible
-* **Unlimited** return and complaint requests — no monthly cap
+* Formularz zgłoszenia zwrotu lub reklamacji dla klienta
+* Panel administracyjny do zarządzania i rozpatrywania zgłoszeń
+* Automatyczne powiadomienia e-mail (klient i sprzedawca)
+* Generowanie dokumentu potwierdzenia w formacie PDF
+* Śledzenie statusów z możliwością dostosowania
+* Integracja z zamówieniami WooCommerce
+* Zgodność z HPOS (High-Performance Order Storage)
+* Zgodność z blokami Koszyka i Zamawiania (Cart & Checkout Blocks)
+* **Bez limitu** zgłoszeń zwrotów i reklamacji — brak miesięcznego ograniczenia
 
 = Sell.AI Returns Pro =
 
-Upgrade to **Sell.AI Returns Pro** for AI-powered features and integrations:
+Przejdź na **Sell.AI Returns Pro**, aby uzyskać funkcje oparte na sztucznej inteligencji oraz integracje:
 
-* AI-powered automatic request classification
-* Vision analysis for photo evidence
-* AI-generated response drafts
-* Base. integration — automatic two-way status sync and order notes
-* Advanced statistics and reporting
-* Multi-user role management
+* Automatyczna klasyfikacja zgłoszeń przez AI
+* Analiza zdjęć (vision) jako materiału dowodowego
+* Generowane przez AI szkice odpowiedzi do klienta
+* Integracja z Base. — automatyczna dwukierunkowa synchronizacja statusów i notatki do zamówień
+* Zaawansowane statystyki i raporty
+* Zarządzanie rolami wielu użytkowników
 
-[Learn more →](https://trysellai.com/zwroty-reklamacje-woocommerce)
+[Dowiedz się więcej →](https://trysellai.com/zwroty-reklamacje-woocommerce)
 
 == Installation ==
 
-1. Upload the `sell-ai-returns` folder to `/wp-content/plugins/`.
-2. Activate the plugin through the Plugins menu in WordPress.
-3. Ensure WooCommerce is installed and active.
-4. Navigate to **Returns** in the WordPress admin menu.
+1. Wgraj folder `sell-ai-returns` do katalogu `/wp-content/plugins/`.
+2. Aktywuj wtyczkę w menu Wtyczki w WordPressie.
+3. Upewnij się, że WooCommerce jest zainstalowane i aktywne.
+4. Przejdź do sekcji **Zwroty/Reklamacje** w menu administracyjnym WordPressa.
 
 == Frequently Asked Questions ==
 
-= Does this plugin comply with Polish consumer law? =
+= Czy wtyczka jest zgodna z polskim prawem konsumenckim? =
 
-Yes. The plugin is designed to follow the Polish Civil Code provisions on warranty (rękojmia), the Act on Consumer Rights (ustawa o prawach konsumenta), and EU Directive 2023/2673.
+Tak. Wtyczka została zaprojektowana zgodnie z przepisami Kodeksu cywilnego dotyczącymi rękojmi, ustawą o prawach konsumenta oraz dyrektywą UE 2023/2673.
 
-= Is the free plan limited? =
+= Czy wersja darmowa ma ograniczenia? =
 
-No. The free plan is fully functional with no limit on the number of return or complaint requests.
+Nie. Wersja darmowa jest w pełni funkcjonalna i nie ma limitu liczby zgłoszeń zwrotów ani reklamacji.
 
-= Is the plugin multisite compatible? =
+= Czy wtyczka działa w trybie multisite? =
 
-Basic multisite support is included. Each site in the network has its own settings.
+Tak, podstawowe wsparcie dla trybu multisite jest wbudowane. Każda witryna w sieci ma własne ustawienia.
 
 == Screenshots ==
 
-1. Customer-facing return request form
-2. Admin dashboard — request list
-3. Request detail view
+1. Formularz zgłoszenia zwrotu widoczny dla klienta
+2. Panel administracyjny — lista zgłoszeń
+3. Widok szczegółów zgłoszenia
 
 == Changelog ==
+
+= 1.5.5 =
+* Opis wtyczki, instrukcja instalacji i FAQ na stronie WordPress.org są teraz po polsku; zaktualizowano tagi (słowa kluczowe) na polskie.
 
 = 1.5.4 =
 * Renamed the plugin display name to "Sell.AI Returns - Zwroty i Reklamacje" for clarity in Polish search results (plugin slug and text domain are unchanged).
