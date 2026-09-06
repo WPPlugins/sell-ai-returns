@@ -3,9 +3,9 @@
  * Plugin Name:       Sell.AI Returns - Zwroty i Reklamacje
  * Plugin URI:        https://trysellai.com/zwroty-reklamacje-woocommerce
  * Description:       System zwrotów i reklamacji dla WooCommerce, zgodny z polskim prawem konsumenckim i dyrektywą UE 2023/2673.
- * Version:           1.5.5
+ * Version:           1.5.6
  * Requires at least: 6.4
- * Tested up to:      7.0
+ * Tested up to:      7.1
  * Requires PHP:      8.1
  * Author:            creatywniwsieci.pl
  * Author URI:        https://creatywniwsieci.pl
@@ -25,7 +25,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
-define( 'SELLAI_RETURNS_VERSION',     '1.5.5' );
+define( 'SELLAI_RETURNS_VERSION',     '1.5.6' );
 define( 'SELLAI_RETURNS_PLUGIN_DIR',  plugin_dir_path( __FILE__ ) );
 define( 'SELLAI_RETURNS_PLUGIN_URL',  plugin_dir_url( __FILE__ ) );
 define( 'SELLAI_RETURNS_PLUGIN_FILE', __FILE__ );

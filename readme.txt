@@ -2,9 +2,9 @@
 Contributors: creatywniwsiecipl
 Tags: woocommerce, zwroty, reklamacje, rękojmia, sklep
 Requires at least: 6.4
-Tested up to: 7.0
+Tested up to: 7.1
 Requires PHP: 8.1
-Stable tag: 1.5.5
+Stable tag: 1.5.6
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -67,6 +67,9 @@ Tak, podstawowe wsparcie dla trybu multisite jest wbudowane. Każda witryna w si
 3. Widok szczegółów zgłoszenia
 
 == Changelog ==
+
+= 1.5.6 =
+* Zgodność: przetestowano z WordPress 7.1.
 
 = 1.5.5 =
 * Opis wtyczki, instrukcja instalacji i FAQ na stronie WordPress.org są teraz po polsku; zaktualizowano tagi (słowa kluczowe) na polskie.
