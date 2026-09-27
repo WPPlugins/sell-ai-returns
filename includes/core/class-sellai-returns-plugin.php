@@ -306,7 +306,7 @@ class SellAI_Returns_Plugin {
 				<?php endforeach; ?>
 			</div>
 
-			<?php /* Monthly limit removed in 1.5.0 — free plugin has no submission cap. */ ?>
+			<?php $table->views(); ?>
 
 			<form method="get">
 				<input type="hidden" name="page" value="sellai-returns">

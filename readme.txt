@@ -4,7 +4,7 @@ Tags: woocommerce, zwroty, reklamacje, rękojmia, sklep
 Requires at least: 6.4
 Tested up to: 7.1
 Requires PHP: 8.1
-Stable tag: 1.6.0
+Stable tag: 1.6.1
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -68,6 +68,9 @@ Tak. Każda witryna w sieci ma własne zgłoszenia i ustawienia; tabele tworzą 
 3. Widok szczegółów zgłoszenia
 
 == Changelog ==
+
+= 1.6.1 =
+* Poprawka: nad listą zgłoszeń widać zakładki „Wszystkie | Kosz” — zgłoszenia przeniesione do kosza można znów przeglądać, przywracać i trwale usuwać (zakładki nie wyświetlały się od wersji 1.4.0).
 
 = 1.6.0 =
 * Bezpieczeństwo: zalogowany klient widzi w formularzu wyłącznie zamówienia złożone ze swojego konta (wcześniej także zamówienia innych osób z tym samym adresem e-mail rozliczeniowym).
