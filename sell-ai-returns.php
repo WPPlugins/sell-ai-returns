@@ -2,8 +2,8 @@
 /**
  * Plugin Name:       Sell.AI Returns - Zwroty i Reklamacje
  * Plugin URI:        https://trysellai.com/zwroty-reklamacje-woocommerce
- * Description:       System zwrotów i reklamacji dla WooCommerce, zgodny z polskim prawem konsumenckim i dyrektywą UE 2023/2673.
- * Version:           1.5.6
+ * Description:       System zwrotów i reklamacji dla WooCommerce: obsługa odstąpienia od umowy, rękojmi i reklamacji z pilnowaniem ustawowych terminów.
+ * Version:           1.6.0
  * Requires at least: 6.4
  * Tested up to:      7.1
  * Requires PHP:      8.1
@@ -13,6 +13,7 @@
  * License URI:       https://www.gnu.org/licenses/gpl-2.0.html
  * Text Domain:       sell-ai-returns
  * Domain Path:       /languages
+ * Requires Plugins:  woocommerce
  * WC requires at least: 8.0
  * WC tested up to:   10.8
  *
@@ -25,7 +26,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
-define( 'SELLAI_RETURNS_VERSION',     '1.5.6' );
+define( 'SELLAI_RETURNS_VERSION',     '1.6.0' );
 define( 'SELLAI_RETURNS_PLUGIN_DIR',  plugin_dir_path( __FILE__ ) );
 define( 'SELLAI_RETURNS_PLUGIN_URL',  plugin_dir_url( __FILE__ ) );
 define( 'SELLAI_RETURNS_PLUGIN_FILE', __FILE__ );
@@ -58,6 +59,8 @@ add_action( 'plugins_loaded', static function (): void {
 	require_once SELLAI_RETURNS_PLUGIN_DIR . 'includes/models/class-sellai-returns-request.php';
 	require_once SELLAI_RETURNS_PLUGIN_DIR . 'includes/database/class-sellai-returns-db-schema.php';
 	require_once SELLAI_RETURNS_PLUGIN_DIR . 'includes/database/class-sellai-returns-repository.php';
+	require_once SELLAI_RETURNS_PLUGIN_DIR . 'includes/core/class-sellai-returns-attachments.php';
+	require_once SELLAI_RETURNS_PLUGIN_DIR . 'includes/core/class-sellai-returns-privacy.php';
 	require_once SELLAI_RETURNS_PLUGIN_DIR . 'includes/frontend/class-sellai-returns-form-validator.php';
 	require_once SELLAI_RETURNS_PLUGIN_DIR . 'includes/frontend/class-sellai-returns-form.php';
 	require_once SELLAI_RETURNS_PLUGIN_DIR . 'includes/email/class-sellai-returns-mailer.php';
@@ -85,6 +88,13 @@ add_action( 'plugins_loaded', static function (): void {
 		update_option( 'sellai_returns_version', SELLAI_RETURNS_VERSION, false );
 		// Flag a one-time rewrite rules flush so the My Account endpoint is picked up on upgrade.
 		update_option( 'sellai_returns_flush_rewrite', '1', false );
+		// Activation does not run on updates — swap the legacy cron for the cleanup event here too.
+		require_once SELLAI_RETURNS_PLUGIN_DIR . 'includes/core/class-sellai-returns-activator.php';
+		SellAI_Returns_Activator::schedule_cron();
+		// Move attachments uploaded by older versions out of the public uploads folder.
+		if ( class_exists( 'SellAI_Returns_Attachments' ) ) {
+			SellAI_Returns_Attachments::migrate_legacy();
+		}
 	}
 	if ( class_exists( 'SellAI_Returns_DB_Schema' ) ) {
 		SellAI_Returns_DB_Schema::maybe_upgrade();
@@ -95,7 +105,7 @@ register_activation_hook( __FILE__, static function (): void {
 	if ( version_compare( PHP_VERSION, '8.1', '<' ) ) {
 		deactivate_plugins( plugin_basename( __FILE__ ) );
 		/* translators: %s: aktualna wersja PHP */
-		wp_die( sprintf( esc_html__( 'Sell.AI Returns wymaga PHP 8.1 lub nowszego. Twój serwer używa PHP %s.', 'sell-ai-returns' ), PHP_VERSION ), 'Plugin Activation Error', [ 'back_link' => true ] );
+		wp_die( sprintf( esc_html__( 'Sell.AI Returns wymaga PHP 8.1 lub nowszego. Twój serwer używa PHP %s.', 'sell-ai-returns' ), PHP_VERSION ), esc_html__( 'Błąd aktywacji wtyczki', 'sell-ai-returns' ), [ 'back_link' => true ] );
 	}
 	require_once SELLAI_RETURNS_PLUGIN_DIR . 'includes/core/class-sellai-returns-activator.php';
 	SellAI_Returns_Activator::activate();

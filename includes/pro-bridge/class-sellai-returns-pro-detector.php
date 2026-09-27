@@ -15,7 +15,7 @@ if ( ! defined( 'ABSPATH' ) ) {
  * Class SellAI_Returns_Pro_Detector
  *
  * Single source of truth for "is Pro running with a valid license?".
- * Used by MonthlyLimit, FeatureGate, and admin UI.
+ * Used by FeatureGate and admin UI.
  */
 class SellAI_Returns_Pro_Detector {
 

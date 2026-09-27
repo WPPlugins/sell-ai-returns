@@ -126,7 +126,8 @@ class SellAI_Returns_WC_Integration {
 		// phpcs:ignore WordPress.Security.NonceVerification
 		$value = get_query_var( self::ENDPOINT );
 		if ( absint( $value ) > 0 ) {
-			$request = SellAI_Returns_Repository::get( absint( $value ) );
+			// Only reveal the request number to its owner.
+			$request = SellAI_Returns_Repository::get_for_customer( absint( $value ), get_current_user_id() );
 			if ( $request ) {
 				return $request->get_formatted_number();
 			}
@@ -159,11 +160,10 @@ class SellAI_Returns_WC_Integration {
 
 		$requests = SellAI_Returns_Repository::get_by_customer(
 			(int) $user->ID,
-			$user->user_email,
 			$per_page,
 			$paged
 		);
-		$total    = SellAI_Returns_Repository::count_by_customer( (int) $user->ID, $user->user_email );
+		$total    = SellAI_Returns_Repository::count_by_customer( (int) $user->ID );
 
 		$page_id = (int) SellAI_Returns_Settings::get( 'returns_page_id' );
 		?>
@@ -266,10 +266,10 @@ class SellAI_Returns_WC_Integration {
 	// ── Detail view ───────────────────────────────────────────────────────────
 
 	private static function render_detail( int $request_id ): void {
-		$user    = wp_get_current_user();
-		$request = SellAI_Returns_Repository::get( $request_id );
+		// Owned by this account and not trashed — same scope as the list view.
+		$request = SellAI_Returns_Repository::get_for_customer( $request_id, get_current_user_id() );
 
-		if ( ! $request || ! self::user_owns_request( $user, $request ) ) {
+		if ( ! $request ) {
 			echo '<div class="woocommerce-message woocommerce-message--info"><p>'
 				. esc_html__( 'Zgłoszenie nie zostało znalezione.', 'sell-ai-returns' )
 				. '</p></div>';
@@ -278,6 +278,10 @@ class SellAI_Returns_WC_Integration {
 
 		$attachments = SellAI_Returns_Repository::get_attachments( $request_id );
 		$status_log  = SellAI_Returns_Repository::get_status_log( $request_id );
+		$shop_notes  = array_filter(
+			SellAI_Returns_Repository::get_notes( $request_id ),
+			static fn( array $note ) => ! empty( $note['is_customer_visible'] )
+		);
 		$products    = $request->get_products();
 		$list_url    = wc_get_account_endpoint_url( self::ENDPOINT );
 		$wc_order    = wc_get_order( $request->order_id );
@@ -418,7 +422,7 @@ class SellAI_Returns_WC_Integration {
 					<?php foreach ( $attachments as $att ) : ?>
 					<?php
 					$is_img = str_starts_with( $att['file_type'] ?? '', 'image/' );
-					$url    = $att['file_url'] ?? '';
+					$url    = SellAI_Returns_Attachments::url( (int) $att['id'] );
 					$name   = $att['file_name'] ?? '';
 					?>
 					<a href="<?php echo esc_url( $url ); ?>" target="_blank" rel="noopener noreferrer"
@@ -435,6 +439,22 @@ class SellAI_Returns_WC_Integration {
 					</a>
 					<?php endforeach; ?>
 				</div>
+			</div>
+			<?php endif; ?>
+
+			<?php /* ── Notes the shop marked "Widoczna dla klienta" ── */ ?>
+			<?php if ( ! empty( $shop_notes ) ) : ?>
+			<div style="margin-bottom:1.5em;">
+				<h3 style="font-size:1em;margin-bottom:.75em;"><?php esc_html_e( 'Wiadomości od sklepu', 'sell-ai-returns' ); ?></h3>
+				<?php foreach ( $shop_notes as $note ) : ?>
+				<?php
+				$note_dt = DateTimeImmutable::createFromFormat( 'Y-m-d H:i:s', $note['created_at'], new DateTimeZone( 'UTC' ) );
+				?>
+				<div style="margin-bottom:10px;background:#f9f9f9;border:1px solid #e0e0e0;border-radius:4px;padding:10px 14px;">
+					<div style="font-size:.8em;color:#999;margin-bottom:3px;"><?php echo esc_html( $note_dt ? $note_dt->setTimezone( $tz )->format( $date_fmt . ' H:i' ) : '' ); ?></div>
+					<div class="sellai-returns-description" style="font-size:.88em;color:#555;"><?php echo esc_html( $note['content'] ); ?></div>
+				</div>
+				<?php endforeach; ?>
 			</div>
 			<?php endif; ?>
 
@@ -459,11 +479,7 @@ class SellAI_Returns_WC_Integration {
 							<?php endif; ?>
 							<?php echo wp_kses_post( self::status_badge( $fake_req ) ); ?>
 						</div>
-						<?php if ( ! empty( $entry['note'] ) ) : ?>
-						<div style="margin-top:5px;font-size:.85em;color:#555;background:#f9f9f9;border-radius:4px;padding:7px 10px;">
-							<?php echo esc_html( $entry['note'] ); ?>
-						</div>
-						<?php endif; ?>
+						<?php /* status_log.note is an internal staff note — never shown to the customer. */ ?>
 					</div>
 					<?php endforeach; ?>
 				</div>
@@ -539,13 +555,6 @@ class SellAI_Returns_WC_Integration {
 
 	private static function detail_url( int $request_id ): string {
 		return wc_get_account_endpoint_url( self::ENDPOINT ) . $request_id;
-	}
-
-	private static function user_owns_request( WP_User $user, SellAI_Returns_Request $request ): bool {
-		if ( $request->customer_id > 0 ) {
-			return $request->customer_id === (int) $user->ID;
-		}
-		return strtolower( $request->customer_email ) === strtolower( $user->user_email );
 	}
 
 	private static function reason_label( string $reason ): string {

@@ -4,22 +4,21 @@ Tags: woocommerce, zwroty, reklamacje, rękojmia, sklep
 Requires at least: 6.4
 Tested up to: 7.1
 Requires PHP: 8.1
-Stable tag: 1.5.6
+Stable tag: 1.6.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
-Kompletny system zwrotów i reklamacji dla WooCommerce, zgodny z polskim prawem konsumenckim i dyrektywą UE 2023/2673.
+Zwroty i reklamacje w WooCommerce: odstąpienie od umowy, rękojmia i ustawowe terminy według polskiego prawa konsumenckiego.
 
 == Description ==
 
-**Sell.AI Returns** to kompletny system obsługi zwrotów (odstąpienie od umowy) i reklamacji (rękojmia) dla sklepów WooCommerce, zgodny z polskim prawem konsumenckim.
+**Sell.AI Returns** to kompletny system obsługi zwrotów (odstąpienie od umowy) i reklamacji (rękojmia) dla sklepów WooCommerce, oparty na polskim prawie konsumenckim.
 
 = Funkcje w wersji darmowej =
 
 * Formularz zgłoszenia zwrotu lub reklamacji dla klienta
 * Panel administracyjny do zarządzania i rozpatrywania zgłoszeń
 * Automatyczne powiadomienia e-mail (klient i sprzedawca)
-* Generowanie dokumentu potwierdzenia w formacie PDF
 * Śledzenie statusów z możliwością dostosowania
 * Integracja z zamówieniami WooCommerce
 * Zgodność z HPOS (High-Performance Order Storage)
@@ -30,12 +29,10 @@ Kompletny system zwrotów i reklamacji dla WooCommerce, zgodny z polskim prawem 
 
 Przejdź na **Sell.AI Returns Pro**, aby uzyskać funkcje oparte na sztucznej inteligencji oraz integracje:
 
-* Automatyczna klasyfikacja zgłoszeń przez AI
-* Analiza zdjęć (vision) jako materiału dowodowego
+* Analiza zgłoszeń przez AI: typ zgłoszenia, ryzyko nadużycia, wstępna ocena prawna i rekomendacja
 * Generowane przez AI szkice odpowiedzi do klienta
-* Integracja z Base. — automatyczna dwukierunkowa synchronizacja statusów i notatki do zamówień
-* Zaawansowane statystyki i raporty
-* Zarządzanie rolami wielu użytkowników
+* Wybór dostawcy AI: OpenAI lub Anthropic (własny klucz API)
+* Integracja z Base. — automatyczne tworzenie zwrotów, dwukierunkowa synchronizacja statusów i podsumowanie AI w polu dodatkowym zwrotu
 
 [Dowiedz się więcej →](https://trysellai.com/zwroty-reklamacje-woocommerce)
 
@@ -48,9 +45,13 @@ Przejdź na **Sell.AI Returns Pro**, aby uzyskać funkcje oparte na sztucznej in
 
 == Frequently Asked Questions ==
 
-= Czy wtyczka jest zgodna z polskim prawem konsumenckim? =
+= Na jakich przepisach opiera się wtyczka? =
 
-Tak. Wtyczka została zaprojektowana zgodnie z przepisami Kodeksu cywilnego dotyczącymi rękojmi, ustawą o prawach konsumenta oraz dyrektywą UE 2023/2673.
+Wtyczka obsługuje odstąpienie od umowy zawartej na odległość (art. 27 ustawy o prawach konsumenta) wraz z wyjątkami z art. 38, reklamacje z tytułu rękojmi (art. 556 i nast. Kodeksu cywilnego) oraz 14-dniowy termin na odpowiedź na reklamację. Wtyczka nie zastępuje porady prawnej — regulamin i procedury sklepu warto skonsultować z prawnikiem.
+
+= Czy załączniki klientów są chronione? =
+
+Tak. Pliki trafiają do katalogu `wp-content/uploads/sellai-returns/` pod losowymi nazwami i są udostępniane wyłącznie obsłudze sklepu oraz klientowi, który złożył zgłoszenie. Na serwerach Apache dostęp bezpośredni blokuje plik `.htaccess`. Na serwerach Nginx dodaj do konfiguracji regułę `location ^~ /wp-content/uploads/sellai-returns/ { deny all; }`.
 
 = Czy wersja darmowa ma ograniczenia? =
 
@@ -58,7 +59,7 @@ Nie. Wersja darmowa jest w pełni funkcjonalna i nie ma limitu liczby zgłoszeń
 
 = Czy wtyczka działa w trybie multisite? =
 
-Tak, podstawowe wsparcie dla trybu multisite jest wbudowane. Każda witryna w sieci ma własne ustawienia.
+Tak. Każda witryna w sieci ma własne zgłoszenia i ustawienia; tabele tworzą się przy pierwszym uruchomieniu na danej witrynie. Opcja usuwania danych przy odinstalowaniu czyści dane bieżącej witryny.
 
 == Screenshots ==
 
@@ -67,6 +68,21 @@ Tak, podstawowe wsparcie dla trybu multisite jest wbudowane. Każda witryna w si
 3. Widok szczegółów zgłoszenia
 
 == Changelog ==
+
+= 1.6.0 =
+* Bezpieczeństwo: zalogowany klient widzi w formularzu wyłącznie zamówienia złożone ze swojego konta (wcześniej także zamówienia innych osób z tym samym adresem e-mail rozliczeniowym).
+* Bezpieczeństwo: sekcja „Zwroty i reklamacje” w Moim koncie pokazuje tylko zgłoszenia złożone z tego konta; zgłoszenia w koszu są ukryte.
+* Bezpieczeństwo: dane produktów w zgłoszeniu są odczytywane z zamówienia po stronie serwera, a nie przyjmowane z przeglądarki.
+* Poprawka: notatka wewnętrzna przy zmianie statusu nie jest już widoczna dla klienta; klient widzi tylko wiadomości oznaczone jako widoczne dla niego.
+* RODO: załączniki są przechowywane w chronionym katalogu pod losowymi nazwami i udostępniane tylko obsłudze sklepu oraz właścicielowi zgłoszenia. Wcześniej wgrane pliki są przenoszone automatycznie.
+* RODO: pliki są usuwane razem ze zgłoszeniem i przy odinstalowaniu; kody weryfikacyjne starsze niż 24 godziny są codziennie usuwane; dodano tekst do polityki prywatności.
+* Opis wtyczki zaktualizowany: usunięto funkcje, których wtyczka nie zawiera (dokument potwierdzenia PDF, analiza zdjęć, zaawansowane statystyki, role wielu użytkowników).
+* Bezpieczeństwo: kody weryfikacyjne są przechowywane jako skrót (hash), liczba prób jest liczona atomowo, a wysyłkę kodów ogranicza dodatkowo limit na adres IP.
+* RODO: dodano narzędzia WordPressa do eksportu i usuwania danych osobowych (Narzędzia → Eksport / Usuwanie danych osobowych).
+* E-maile z potwierdzeniem zawierają datę i godzinę złożenia zgłoszenia.
+* Na serwerach Nginx ekran ustawień pokazuje regułę blokującą bezpośredni dostęp do załączników.
+* Opis nie przedstawia już wtyczki jako zgodnej z dyrektywą UE 2023/2673 — opisuje obsługiwane przepisy (odstąpienie od umowy, rękojmia, terminy).
+* Pełny tekst licencji GPLv2, nagłówek „Requires Plugins: woocommerce”, zaktualizowany plik tłumaczeń (.pot).
 
 = 1.5.6 =
 * Zgodność: przetestowano z WordPress 7.1.

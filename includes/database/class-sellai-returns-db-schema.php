@@ -19,7 +19,7 @@ if ( ! defined( 'ABSPATH' ) ) {
  */
 class SellAI_Returns_DB_Schema {
 
-	const SCHEMA_VERSION        = 3;
+	const SCHEMA_VERSION        = 4;
 	const OPTION_SCHEMA_VERSION = 'sellai_returns_schema_version';
 
 	/**
@@ -131,7 +131,7 @@ CREATE TABLE {$status_log} (
 CREATE TABLE {$verify_tokens} (
   id bigint(20) unsigned NOT NULL AUTO_INCREMENT,
   email varchar(200) NOT NULL DEFAULT '',
-  token varchar(6) NOT NULL DEFAULT '',
+  token varchar(64) NOT NULL DEFAULT '',
   attempts tinyint(3) unsigned NOT NULL DEFAULT 0,
   expires_at datetime NOT NULL DEFAULT '0000-00-00 00:00:00',
   used_at datetime DEFAULT NULL,

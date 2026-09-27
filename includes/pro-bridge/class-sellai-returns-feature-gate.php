@@ -31,9 +31,7 @@ class SellAI_Returns_Feature_Gate {
 	 * @var array<string, bool>
 	 */
 	private const FEATURES = [
-		'ai_analysis'          => false,
-		'advanced_statistics'  => false,
-		'multi_user'           => false,
+		'ai_analysis' => false,
 	];
 
 	/**

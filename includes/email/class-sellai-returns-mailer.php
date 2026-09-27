@@ -199,6 +199,7 @@ class SellAI_Returns_Mailer {
 		$deadline    = $request->deadline_at
 			? esc_html( $request->deadline_at->setTimezone( wp_timezone() )->format( get_option( 'date_format', 'd.m.Y' ) ) )
 			: '—';
+		$submitted_at  = $request->created_at->setTimezone( wp_timezone() )->format( 'd.m.Y H:i' );
 		$contact_email = SellAI_Returns_Settings::get( 'merchant_email', '' ) ?: (string) get_option( 'admin_email' );
 
 		ob_start();
@@ -228,6 +229,7 @@ class SellAI_Returns_Mailer {
 		</p>
 		<table width="100%" cellpadding="8" cellspacing="0" style="border:1px solid #e5e5e5;border-radius:4px;margin:24px 0;">
 			<?php self::email_row( __( 'Numer zgłoszenia', 'sell-ai-returns' ), esc_html( $request->get_formatted_number() ) ); ?>
+			<?php self::email_row( __( 'Data i godzina złożenia', 'sell-ai-returns' ), $submitted_at ); ?>
 			<?php self::email_row( __( 'Zamówienie', 'sell-ai-returns' ), '#' . $request->order_id ); ?>
 			<?php self::email_row( __( 'Typ zgłoszenia', 'sell-ai-returns' ), $request->get_type_label() ); ?>
 			<?php self::email_row( __( 'Termin odpowiedzi', 'sell-ai-returns' ), $deadline ); ?>
@@ -266,6 +268,7 @@ class SellAI_Returns_Mailer {
 		$deadline    = $request->deadline_at
 			? esc_html( $request->deadline_at->setTimezone( wp_timezone() )->format( get_option( 'date_format', 'd.m.Y' ) ) )
 			: '—';
+		$submitted_at = $request->created_at->setTimezone( wp_timezone() )->format( 'd.m.Y H:i' );
 
 		ob_start();
 		?>
@@ -294,6 +297,7 @@ class SellAI_Returns_Mailer {
 			<?php self::email_row( __( 'Klient', 'sell-ai-returns' ), esc_html( $request->customer_name ) . ' &lt;' . esc_html( $request->customer_email ) . '&gt;' ); ?>
 			<?php self::email_row( __( 'Zamówienie', 'sell-ai-returns' ), '#' . $request->order_id ); ?>
 			<?php self::email_row( __( 'Numer zgłoszenia', 'sell-ai-returns' ), esc_html( $request->get_formatted_number() ) ); ?>
+			<?php self::email_row( __( 'Data i godzina złożenia', 'sell-ai-returns' ), $submitted_at ); ?>
 			<?php self::email_row( __( 'Typ zgłoszenia', 'sell-ai-returns' ), $request->get_type_label() ); ?>
 			<?php self::email_row( __( 'Termin odpowiedzi', 'sell-ai-returns' ), $deadline ); ?>
 		</table>

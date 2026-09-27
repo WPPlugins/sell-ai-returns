@@ -27,8 +27,19 @@ class SellAI_Returns_Plugin {
 		// WooCommerce My Account integration
 		SellAI_Returns_WC_Integration::init();
 
+		// Authenticated attachment downloads (admin-post.php, admin + customers).
+		SellAI_Returns_Attachments::init();
+
+		// Personal data export / erasure (Tools → Export / Erase Personal Data).
+		SellAI_Returns_Privacy::init();
+
+		// Daily cleanup (scheduled by the activator / on upgrade).
+		add_action( 'sellai_returns_daily_cleanup', [ 'SellAI_Returns_Repository', 'purge_verification_tokens' ] );
+		add_action( 'sellai_returns_daily_cleanup', [ 'SellAI_Returns_Attachments', 'migrate_legacy' ], 10, 0 );
+
 		// Admin
 		if ( is_admin() ) {
+			add_action( 'admin_init',            [ __CLASS__, 'add_privacy_policy_content' ] );
 			SellAI_Returns_Request_Detail::init();
 
 			// Register main menu FIRST — add_menu_page must run before add_submenu_page
@@ -397,6 +408,24 @@ class SellAI_Returns_Plugin {
 			</div>
 		</div>
 		<?php
+	}
+
+	// ── Privacy policy ────────────────────────────────────────────────────
+
+	/**
+	 * Suggested text for Settings → Privacy (Polityka prywatności).
+	 */
+	public static function add_privacy_policy_content(): void {
+		if ( ! function_exists( 'wp_add_privacy_policy_content' ) ) {
+			return;
+		}
+
+		$content = '<p>' . esc_html__( 'Gdy składasz zgłoszenie zwrotu lub reklamacji, zapisujemy: imię i nazwisko, adres e-mail, numer zamówienia, wybrane produkty wraz z powodem zgłoszenia, opis zgłoszenia, przesłane załączniki (zdjęcia i dokumenty) oraz historię zmian statusu zgłoszenia.', 'sell-ai-returns' ) . '</p>'
+			. '<p>' . esc_html__( 'Aby potwierdzić adres e-mail, wysyłamy jednorazowy kod weryfikacyjny. Kody są ważne 15 minut i są automatycznie usuwane po 24 godzinach.', 'sell-ai-returns' ) . '</p>'
+			. '<p>' . esc_html__( 'Dane są przechowywane w bazie danych tego sklepu, a załączniki w prywatnym katalogu na serwerze sklepu. Załączniki są udostępniane wyłącznie obsłudze sklepu oraz zalogowanemu klientowi, który złożył zgłoszenie.', 'sell-ai-returns' ) . '</p>'
+			. '<p>' . esc_html__( 'Dane zgłoszenia, w tym załączniki, są usuwane, gdy sklep trwale usunie zgłoszenie.', 'sell-ai-returns' ) . '</p>';
+
+		wp_add_privacy_policy_content( 'Sell.AI Returns', wp_kses_post( $content ) );
 	}
 
 	// ── Plugin list link ──────────────────────────────────────────────────

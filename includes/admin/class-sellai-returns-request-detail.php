@@ -504,19 +504,20 @@ class SellAI_Returns_Request_Detail {
 						<div class="sellai-returns-attachments-grid">
 							<?php foreach ( $attachments as $att ) :
 								$is_image = strpos( (string) $att['file_type'], 'image/' ) === 0;
+								$att_url  = SellAI_Returns_Attachments::url( (int) $att['id'] );
 							?>
 								<div class="sellai-returns-attachment-item">
-									<a href="<?php echo esc_url( $att['file_url'] ); ?>" target="_blank"
+									<a href="<?php echo esc_url( $att_url ); ?>" target="_blank"
 										class="sellai-returns-attachment-preview <?php echo $is_image ? 'sellai-returns-attachment-preview--image' : 'sellai-returns-attachment-preview--doc'; ?>">
 										<?php if ( $is_image ) : ?>
-											<img src="<?php echo esc_url( $att['file_url'] ); ?>"
+											<img src="<?php echo esc_url( $att_url ); ?>"
 												alt="<?php echo esc_attr( $att['file_name'] ); ?>">
 										<?php else : ?>
 											<span class="dashicons dashicons-media-document"></span>
 										<?php endif; ?>
 									</a>
 									<div class="sellai-returns-attachment-info">
-										<a href="<?php echo esc_url( $att['file_url'] ); ?>" target="_blank">
+										<a href="<?php echo esc_url( $att_url ); ?>" target="_blank">
 											<?php echo esc_html( $att['file_name'] ); ?>
 										</a>
 										<small><?php echo esc_html( size_format( (int) $att['file_size'] ) ); ?></small>

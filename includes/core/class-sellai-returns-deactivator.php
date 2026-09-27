@@ -31,6 +31,7 @@ class SellAI_Returns_Deactivator {
 	 * Remove all scheduled cron events registered by this plugin.
 	 */
 	private static function clear_cron(): void {
-		wp_clear_scheduled_hook( 'sellai_returns_monthly_reset_check' );
+		wp_clear_scheduled_hook( 'sellai_returns_daily_cleanup' );
+		wp_clear_scheduled_hook( 'sellai_returns_monthly_reset_check' ); // Legacy (pre-1.5.0).
 	}
 }

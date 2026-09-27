@@ -259,7 +259,7 @@
 	if ( btnResend ) {
 		btnResend.addEventListener( 'click', function () {
 			ajax( acts.sendCode, { email: state.email }, function () {
-				showMsg( globalMsg, '✓ Kod wysłany ponownie.', 'success' );
+				showMsg( globalMsg, '✓ ' + ( i18n.codeResent || 'Kod wysłany ponownie.' ), 'success' );
 			}, function ( msg ) {
 				showMsg( globalMsg, msg, 'error' );
 			} );
@@ -317,13 +317,13 @@
 			item.setAttribute( 'for', id );
 
 			var badge = order.eligible_for_withdrawal
-				? '<span class="sar-order-withdrawal-badge">✓ Dostępne odstąpienie (14 dni)</span>'
+				? '<span class="sar-order-withdrawal-badge">✓ ' + escHtml( i18n.withdrawalAvailable || 'Dostępne odstąpienie (14 dni)' ) + '</span>'
 				: '';
 
 			item.innerHTML =
 				'<input type="radio" name="sar_order" id="' + escAttr( id ) + '" value="' + escAttr( String( order.id ) ) + '">' +
 				'<div class="sar-order-pick-info">' +
-					'<div class="sar-order-pick-number">Zamówienie #' + escHtml( String( order.number ) ) + '</div>' +
+					'<div class="sar-order-pick-number">' + escHtml( i18n.order || 'Zamówienie' ) + ' #' + escHtml( String( order.number ) ) + '</div>' +
 					'<div class="sar-order-pick-meta">' +
 						escHtml( order.date ) + ' · ' + escHtml( order.total ) + ' · ' +
 						escHtml( String( order.days_ago ) ) + ' ' + ( i18n.daysAgo || 'dni temu' ) +
@@ -419,7 +419,7 @@
 						'<div class="sar-product-name">' + escHtml( p.name ) + '</div>' +
 						'<div class="sar-product-meta">' +
 							( p.sku ? escHtml( p.sku ) + ' · ' : '' ) +
-							escHtml( String( p.qty ) ) + ' szt. · ' + escHtml( formatPrice( p.price ) ) +
+							escHtml( String( p.qty ) ) + ' ' + escHtml( i18n.pcs || 'szt.' ) + ' · ' + escHtml( formatPrice( p.price ) ) +
 						'</div>' +
 					'</div>' +
 					'<div class="sar-product-qty">' +
@@ -608,7 +608,7 @@
 			rmBtn.type      = 'button';
 			rmBtn.className = 'sar-file-remove';
 			rmBtn.innerHTML = '×';
-			rmBtn.setAttribute( 'aria-label', 'Usuń plik' );
+			rmBtn.setAttribute( 'aria-label', i18n.removeFile || 'Usuń plik' );
 			rmBtn.dataset.idx = String( idx );
 			rmBtn.addEventListener( 'click', function ( e ) {
 				e.stopPropagation();
@@ -661,14 +661,14 @@
 		} ).join( '<br>' );
 
 		container.innerHTML =
-			row( 'E-mail',     state.email ) +
-			row( 'Zamówienie', '#' + ( order.number || '' ) + ' (' + ( order.date || '' ) + ')' ) +
-			row( 'Produkty',   prodNames, true ) +
+			row( i18n.summaryEmail || 'E-mail', state.email ) +
+			row( i18n.order || 'Zamówienie', '#' + ( order.number || '' ) + ' (' + ( order.date || '' ) + ')' ) +
+			row( i18n.summaryProducts || 'Produkty', prodNames, true ) +
 			row( i18n.basisSummaryLabel || 'Podstawa prawna', basisLabel ) +
-			'<div class="sar-summary-row"><div class="sar-summary-label">Opis</div>' +
+			'<div class="sar-summary-row"><div class="sar-summary-label">' + escHtml( i18n.summaryDescription || 'Opis' ) + '</div>' +
 				'<div class="sar-summary-value"><p class="sar-summary-desc">' + escHtml( state.description ) + '</p></div></div>' +
 			( state.files.length
-				? row( 'Zdjęcia', state.files.length + ' plik(i)' )
+				? row( i18n.summaryPhotos || 'Zdjęcia', ( i18n.filesCount || '%d plik(i)' ).replace( '%d', String( state.files.length ) ) )
 				: '' );
 	}
 
@@ -694,7 +694,10 @@
 			var submitData = {
 				session_token: state.sessionToken,
 				order_id:      String( state.selectedOrder ? state.selectedOrder.id : 0 ),
-				products_json: JSON.stringify( state.products ),
+				// Server rebuilds product data from the order; only the selection is sent.
+				products_json: JSON.stringify( state.products.map( function ( p ) {
+					return { item_id: p.item_id, qty_selected: p.qty_selected, reason: p.reason };
+				} ) ),
 				description:   state.description,
 				attachments:   state.files,
 			};

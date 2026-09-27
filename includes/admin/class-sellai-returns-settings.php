@@ -92,7 +92,7 @@ class SellAI_Returns_Settings {
 
 	public static function ajax_email_preview(): void {
 		if ( ! current_user_can( 'manage_woocommerce' ) ) {
-			wp_die( 'Forbidden', '', [ 'response' => 403 ] );
+			wp_die( esc_html__( 'Brak uprawnień.', 'sell-ai-returns' ), '', [ 'response' => 403 ] );
 		}
 		// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- read-only preview
 		$type   = sanitize_key( wp_unslash( $_GET['type'] ?? 'customer' ) );
@@ -110,7 +110,7 @@ class SellAI_Returns_Settings {
 		$mock->customer_email = 'jan@example.com';
 		$mock->request_type = SellAI_Returns_Request::TYPE_RETURN;
 		$mock->legal_basis  = SellAI_Returns_Request::BASIS_WITHDRAWAL;
-		$mock->description  = 'Proszę o przyjęcie zwrotu — zmieniłem zdanie.';
+		$mock->description  = __( 'Proszę o przyjęcie zwrotu — zmieniłem zdanie.', 'sell-ai-returns' );
 		$mock->deadline_at  = new DateTimeImmutable( '+14 days', new DateTimeZone( 'UTC' ) );
 
 		$html = SellAI_Returns_Mailer::render_email_preview( $mock, $type, $color, $title, $footer );
@@ -197,6 +197,8 @@ class SellAI_Returns_Settings {
 				</div>
 			<?php endif; ?>
 
+			<?php self::render_nginx_notice(); ?>
+
 			<nav class="nav-tab-wrapper" style="margin-bottom:20px;">
 				<?php foreach ( $tabs as $slug => $label ) : ?>
 					<a href="<?php echo esc_url( admin_url( 'admin.php?page=' . self::PAGE_SLUG . '&tab=' . $slug ) ); ?>"
@@ -251,10 +253,10 @@ class SellAI_Returns_Settings {
 							<div style="margin-top:20px;">
 								<p style="font-size:13px;color:#555;margin-bottom:6px;"><strong><?php esc_html_e( 'Funkcje Pro:', 'sell-ai-returns' ); ?></strong></p>
 								<ul style="font-size:13px;color:#555;margin:0 0 16px 18px;line-height:1.7;">
-									<li><?php esc_html_e( 'Nieograniczone zgłoszenia miesięcznie', 'sell-ai-returns' ); ?></li>
-									<li><?php esc_html_e( 'Analiza AI — klasyfikacja i sugerowana odpowiedź', 'sell-ai-returns' ); ?></li>
-									<li><?php esc_html_e( 'Zaawansowane statystyki', 'sell-ai-returns' ); ?></li>
-									<li><?php esc_html_e( 'Wsparcie dla wielu użytkowników', 'sell-ai-returns' ); ?></li>
+									<li><?php esc_html_e( 'Analiza AI zgłoszeń — typ, ryzyko nadużycia, wstępna ocena prawna i rekomendacja', 'sell-ai-returns' ); ?></li>
+									<li><?php esc_html_e( 'Projekty odpowiedzi e-mail do klienta przygotowane przez AI', 'sell-ai-returns' ); ?></li>
+									<li><?php esc_html_e( 'Wybór dostawcy AI: OpenAI lub Anthropic', 'sell-ai-returns' ); ?></li>
+									<li><?php esc_html_e( 'Dwukierunkowa integracja z Base.', 'sell-ai-returns' ); ?></li>
 								</ul>
 								<a href="<?php echo esc_url( $shop_url ); ?>" target="_blank" rel="noopener noreferrer" class="sa-btn sa-btn--primary">
 									<?php esc_html_e( 'Kup Sell.AI Returns Pro →', 'sell-ai-returns' ); ?>
@@ -537,6 +539,28 @@ class SellAI_Returns_Settings {
 			(int) min( 255, round( 255 - ( 255 - hexdec( substr( $hex, 2, 2 ) ) ) * $opacity ) ),
 			(int) min( 255, round( 255 - ( 255 - hexdec( substr( $hex, 4, 2 ) ) ) * $opacity ) )
 		);
+	}
+
+	/**
+	 * Nginx ignores the .htaccess that denies direct access to the attachments folder.
+	 */
+	private static function render_nginx_notice(): void {
+		$server = sanitize_text_field( wp_unslash( $_SERVER['SERVER_SOFTWARE'] ?? '' ) );
+		if ( ! current_user_can( 'manage_options' ) || stripos( $server, 'nginx' ) === false ) {
+			return;
+		}
+
+		$uploads  = wp_upload_dir( null, false );
+		$location = (string) wp_parse_url( trailingslashit( (string) $uploads['baseurl'] ) . SellAI_Returns_Attachments::DIR . '/', PHP_URL_PATH );
+		?>
+		<div class="notice notice-warning inline">
+			<p>
+				<strong><?php esc_html_e( 'Serwer Nginx — załączniki chronione tylko losowymi nazwami plików', 'sell-ai-returns' ); ?></strong><br>
+				<?php esc_html_e( 'Nginx nie odczytuje pliku .htaccess, który blokuje bezpośredni dostęp do folderu z załącznikami zgłoszeń. Dodaj do konfiguracji serwera regułę:', 'sell-ai-returns' ); ?>
+			</p>
+			<p><code><?php echo esc_html( 'location ^~ ' . $location . ' { deny all; }' ); ?></code></p>
+		</div>
+		<?php
 	}
 
 	private static function sanitize_hex( string $color ): string {

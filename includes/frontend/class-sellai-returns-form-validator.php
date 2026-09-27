@@ -104,7 +104,8 @@ class SellAI_Returns_Form_Validator {
 			$errors['order_id'] = __( 'Nieprawidłowe zamówienie dla tej sesji weryfikacji.', 'sell-ai-returns' );
 		}
 
-		// products_json — each selected product must carry a valid reason.
+		// products_json — each selected product must carry a valid reason. Item IDs and
+		// quantities are checked against the order in SellAI_Returns_Form::build_products().
 		if ( empty( $data['products_json'] ) ) {
 			$errors['products_json'] = __( 'Wybierz co najmniej jeden produkt.', 'sell-ai-returns' );
 		} else {

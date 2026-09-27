@@ -1,68 +1,1484 @@
 # Copyright (C) 2026 creatywniwsieci.pl
-# This file is distributed under the GPL-2.0+ license.
-# NOTE: Regenerate with WP-CLI: wp i18n make-pot sell-ai-returns/ languages/sell-ai-returns.pot
+# This file is distributed under the GPL-2.0+.
 msgid ""
 msgstr ""
-"Project-Id-Version: Sell.AI Returns 0.6.0\n"
-"Report-Msgid-Bugs-To: https://creatywniwsieci.pl/sell-ai-returns\n"
-"POT-Creation-Date: 2026-05-24T00:00:00+00:00\n"
+"Project-Id-Version: Sell.AI Returns - Zwroty i Reklamacje 1.6.0\n"
+"Report-Msgid-Bugs-To: https://wordpress.org/support/plugin/sell-ai-returns\n"
+"Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
+"Language-Team: LANGUAGE <LL@li.org>\n"
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
+"POT-Creation-Date: 2026-09-27T16:03:33+00:00\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
-"Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
-"Language-Team: LANGUAGE <LL@li.org>\n"
-"X-Generator: WP-CLI 2.x\n"
+"X-Generator: WP-CLI 2.12.0\n"
 "X-Domain: sell-ai-returns\n"
 
 #. Plugin Name of the plugin
-msgid "Sell.AI Returns"
+#: sell-ai-returns.php
+msgid "Sell.AI Returns - Zwroty i Reklamacje"
 msgstr ""
 
 #. Plugin URI of the plugin
-msgid "https://creatywniwsieci.pl/sell-ai-returns"
+#: sell-ai-returns.php
+msgid "https://trysellai.com/zwroty-reklamacje-woocommerce"
 msgstr ""
 
 #. Description of the plugin
-msgid "AI-powered zwroty i reklamacje dla WooCommerce. Zgodne z polskim prawem konsumenckim i dyrektywą UE 2023/2673."
+#: sell-ai-returns.php
+msgid "System zwrotów i reklamacji dla WooCommerce: obsługa odstąpienia od umowy, rękojmi i reklamacji z pilnowaniem ustawowych terminów."
 msgstr ""
 
 #. Author of the plugin
+#: sell-ai-returns.php
 msgid "creatywniwsieci.pl"
 msgstr ""
 
+#. Author URI of the plugin
 #: sell-ai-returns.php
-msgid "requires WooCommerce to be installed and active."
+msgid "https://creatywniwsieci.pl"
 msgstr ""
 
-#: sell-ai-returns.php
-msgid "requires PHP 8.1 or higher. Your server is running PHP %s."
+#: includes/admin/class-sellai-returns-request-detail.php:34
+#: includes/core/class-sellai-returns-plugin.php:81
+msgid "Nie masz uprawnień do tej strony."
 msgstr ""
 
-#: sell-ai-returns.php
-msgid "Sell.AI Returns requires PHP 8.1+. Your server is running PHP %s."
+#: includes/admin/class-sellai-returns-request-detail.php:41
+#: includes/admin/class-sellai-returns-request-detail.php:70
+msgid "Nie znaleziono zgłoszenia."
 msgstr ""
 
-#: includes/core/class-sellai-returns-plugin.php
+#: includes/admin/class-sellai-returns-request-detail.php:65
+#: includes/admin/class-sellai-returns-request-detail.php:104
+#: includes/admin/class-sellai-returns-request-detail.php:129
+#: includes/admin/class-sellai-returns-settings.php:39
+#: includes/admin/class-sellai-returns-settings.php:95
+#: includes/admin/class-sellai-returns-settings.php:125
+#: includes/core/class-sellai-returns-attachments.php:160
+msgid "Brak uprawnień."
+msgstr ""
+
+#: includes/admin/class-sellai-returns-request-detail.php:164
+msgid "Wszystkie zgłoszenia"
+msgstr ""
+
+#: includes/admin/class-sellai-returns-request-detail.php:172
+msgid "Po terminie"
+msgstr ""
+
+#: includes/admin/class-sellai-returns-request-detail.php:180
+msgid "Zgłoszenie zaktualizowane."
+msgstr ""
+
+#: includes/admin/class-sellai-returns-request-detail.php:192
+msgid "Szczegóły zgłoszenia"
+msgstr ""
+
+#: includes/admin/class-sellai-returns-request-detail.php:194
+msgid "Rodzaj"
+msgstr ""
+
+#: includes/admin/class-sellai-returns-request-detail.php:195
+#: includes/frontend/class-sellai-returns-form.php:128
+msgid "Podstawa prawna"
+msgstr ""
+
+#: includes/admin/class-sellai-returns-request-detail.php:196
+msgid "Data zgłoszenia"
+msgstr ""
+
+#: includes/admin/class-sellai-returns-request-detail.php:205
+#: includes/core/class-sellai-returns-privacy.php:68
+#: includes/email/class-sellai-returns-mailer.php:235
+#: includes/email/class-sellai-returns-mailer.php:302
+#: includes/woocommerce/class-sellai-returns-wc-integration.php:342
+msgid "Termin odpowiedzi"
+msgstr ""
+
+#: includes/admin/class-sellai-returns-request-detail.php:214
+msgid "Rozpatrzono"
+msgstr ""
+
+#: includes/admin/class-sellai-returns-request-detail.php:222
+msgid "Temat"
+msgstr ""
+
+#: includes/admin/class-sellai-returns-request-detail.php:226
+#: includes/core/class-sellai-returns-privacy.php:75
+#: includes/frontend/class-sellai-returns-form.php:150
+msgid "Opis"
+msgstr ""
+
+#: includes/admin/class-sellai-returns-request-detail.php:234
+#: includes/woocommerce/class-sellai-returns-wc-integration.php:374
+msgid "Produkty objęte zgłoszeniem"
+msgstr ""
+
+#. translators: 1: qty selected, 2: qty ordered
+#: includes/admin/class-sellai-returns-request-detail.php:261
+#, php-format
+msgid "Ilość: %1$d z %2$d"
+msgstr ""
+
+#: includes/admin/class-sellai-returns-request-detail.php:273
+#: includes/frontend/class-sellai-returns-form.php:132
+#: includes/woocommerce/class-sellai-returns-wc-integration.php:562
+msgid "Wada / uszkodzenie towaru"
+msgstr ""
+
+#: includes/admin/class-sellai-returns-request-detail.php:274
+#: includes/frontend/class-sellai-returns-form.php:124
+#: includes/frontend/class-sellai-returns-form.php:133
+#: includes/models/class-sellai-returns-request.php:160
+#: includes/woocommerce/class-sellai-returns-wc-integration.php:563
+msgid "Uszkodzenie w transporcie"
+msgstr ""
+
+#: includes/admin/class-sellai-returns-request-detail.php:275
+#: includes/frontend/class-sellai-returns-form.php:134
+#: includes/woocommerce/class-sellai-returns-wc-integration.php:564
+msgid "Pomyłka — zły towar"
+msgstr ""
+
+#: includes/admin/class-sellai-returns-request-detail.php:276
+#: includes/frontend/class-sellai-returns-form.php:135
+#: includes/woocommerce/class-sellai-returns-wc-integration.php:565
+msgid "Brakujące elementy / akcesoria"
+msgstr ""
+
+#: includes/admin/class-sellai-returns-request-detail.php:277
+#: includes/frontend/class-sellai-returns-form.php:136
+#: includes/woocommerce/class-sellai-returns-wc-integration.php:566
+msgid "Niezgodność z opisem"
+msgstr ""
+
+#: includes/admin/class-sellai-returns-request-detail.php:278
+#: includes/frontend/class-sellai-returns-form.php:137
+#: includes/woocommerce/class-sellai-returns-wc-integration.php:567
+msgid "Zmiana decyzji (odstąpienie)"
+msgstr ""
+
+#: includes/admin/class-sellai-returns-request-detail.php:279
+#: includes/frontend/class-sellai-returns-form.php:125
+#: includes/frontend/class-sellai-returns-form.php:138
+#: includes/models/class-sellai-returns-request.php:161
+#: includes/woocommerce/class-sellai-returns-wc-integration.php:568
+msgid "Inne"
+msgstr ""
+
+#: includes/admin/class-sellai-returns-request-detail.php:298
+msgid "Zamówienie i klient"
+msgstr ""
+
+#: includes/admin/class-sellai-returns-request-detail.php:301
+#: includes/admin/class-sellai-returns-requests-table.php:73
+#: includes/email/class-sellai-returns-mailer.php:297
+msgid "Klient"
+msgstr ""
+
+#: includes/admin/class-sellai-returns-request-detail.php:308
+#: includes/admin/class-sellai-returns-request-detail.php:320
+#: includes/admin/class-sellai-returns-requests-table.php:74
+#: includes/core/class-sellai-returns-privacy.php:70
+#: includes/email/class-sellai-returns-mailer.php:233
+#: includes/email/class-sellai-returns-mailer.php:298
+#: includes/frontend/class-sellai-returns-form.php:144
+#: includes/woocommerce/class-sellai-returns-wc-integration.php:192
+#: includes/woocommerce/class-sellai-returns-wc-integration.php:207
+#: includes/woocommerce/class-sellai-returns-wc-integration.php:326
+msgid "Zamówienie"
+msgstr ""
+
+#: includes/admin/class-sellai-returns-request-detail.php:312
+msgid "Status zamówienia"
+msgstr ""
+
+#: includes/admin/class-sellai-returns-request-detail.php:313
+msgid "Wartość zamówienia"
+msgstr ""
+
+#: includes/admin/class-sellai-returns-request-detail.php:314
+msgid "Data zamówienia"
+msgstr ""
+
+#: includes/admin/class-sellai-returns-request-detail.php:320
+msgid "(nie znaleziono)"
+msgstr ""
+
+#: includes/admin/class-sellai-returns-request-detail.php:339
+msgid "Zmień status"
+msgstr ""
+
+#: includes/admin/class-sellai-returns-request-detail.php:348
+msgid "Nowy status"
+msgstr ""
+
+#: includes/admin/class-sellai-returns-request-detail.php:354
+#: includes/admin/class-sellai-returns-request-detail.php:556
+#: includes/admin/class-sellai-returns-requests-table.php:267
+#: includes/core/class-sellai-returns-plugin.php:285
+#: includes/models/class-sellai-returns-request.php:169
+msgid "Oczekujące"
+msgstr ""
+
+#: includes/admin/class-sellai-returns-request-detail.php:355
+#: includes/admin/class-sellai-returns-request-detail.php:557
+#: includes/admin/class-sellai-returns-requests-table.php:268
+#: includes/models/class-sellai-returns-request.php:170
+msgid "W trakcie rozpatrywania"
+msgstr ""
+
+#: includes/admin/class-sellai-returns-request-detail.php:356
+#: includes/admin/class-sellai-returns-request-detail.php:558
+#: includes/admin/class-sellai-returns-requests-table.php:269
+#: includes/models/class-sellai-returns-request.php:171
+msgid "Zaakceptowane"
+msgstr ""
+
+#: includes/admin/class-sellai-returns-request-detail.php:357
+#: includes/admin/class-sellai-returns-request-detail.php:559
+#: includes/admin/class-sellai-returns-requests-table.php:270
+#: includes/models/class-sellai-returns-request.php:172
+msgid "Odrzucone"
+msgstr ""
+
+#: includes/admin/class-sellai-returns-request-detail.php:358
+#: includes/admin/class-sellai-returns-request-detail.php:560
+#: includes/admin/class-sellai-returns-requests-table.php:271
+#: includes/models/class-sellai-returns-request.php:173
+msgid "Zamknięte"
+msgstr ""
+
+#: includes/admin/class-sellai-returns-request-detail.php:371
+msgid "Notatka (opcjonalnie)"
+msgstr ""
+
+#: includes/admin/class-sellai-returns-request-detail.php:376
+msgid "Wewnętrzna notatka o tej zmianie statusu…"
+msgstr ""
+
+#: includes/admin/class-sellai-returns-request-detail.php:381
+msgid "Zaktualizuj status"
+msgstr ""
+
+#: includes/admin/class-sellai-returns-request-detail.php:397
+msgid "Notatki wewnętrzne"
+msgstr ""
+
+#: includes/admin/class-sellai-returns-request-detail.php:400
+msgid "Brak notatek."
+msgstr ""
+
+#: includes/admin/class-sellai-returns-request-detail.php:408
+#: includes/admin/class-sellai-returns-request-detail.php:482
+msgid "System"
+msgstr ""
+
+#: includes/admin/class-sellai-returns-request-detail.php:415
+#: includes/admin/class-sellai-returns-request-detail.php:453
+msgid "Widoczna dla klienta"
+msgstr ""
+
+#: includes/admin/class-sellai-returns-request-detail.php:430
+msgid "Usunąć tę notatkę?"
+msgstr ""
+
+#: includes/admin/class-sellai-returns-request-detail.php:431
+msgid "Usuń notatkę"
+msgstr ""
+
+#: includes/admin/class-sellai-returns-request-detail.php:447
+msgid "Dodaj notatkę wewnętrzną…"
+msgstr ""
+
+#: includes/admin/class-sellai-returns-request-detail.php:456
+msgid "Dodaj notatkę"
+msgstr ""
+
+#: includes/admin/class-sellai-returns-request-detail.php:462
+msgid "Historia statusów"
+msgstr ""
+
+#: includes/admin/class-sellai-returns-request-detail.php:465
+msgid "Brak historii."
+msgstr ""
+
+#: includes/admin/class-sellai-returns-request-detail.php:503
+#: includes/core/class-sellai-returns-privacy.php:80
+#: includes/woocommerce/class-sellai-returns-wc-integration.php:420
+msgid "Załączniki"
+msgstr ""
+
+#: includes/admin/class-sellai-returns-requests-table.php:54
+msgid "Wszystkie"
+msgstr ""
+
+#: includes/admin/class-sellai-returns-requests-table.php:61
+msgid "Kosz"
+msgstr ""
+
+#: includes/admin/class-sellai-returns-requests-table.php:72
+msgid "#"
+msgstr ""
+
+#: includes/admin/class-sellai-returns-requests-table.php:75
+#: includes/core/class-sellai-returns-privacy.php:71
+#: includes/email/class-sellai-returns-mailer.php:234
+#: includes/email/class-sellai-returns-mailer.php:301
+msgid "Typ zgłoszenia"
+msgstr ""
+
+#: includes/admin/class-sellai-returns-requests-table.php:76
+#: includes/core/class-sellai-returns-privacy.php:72
+#: includes/woocommerce/class-sellai-returns-wc-integration.php:194
+#: includes/woocommerce/class-sellai-returns-wc-integration.php:220
+msgid "Status"
+msgstr ""
+
+#: includes/admin/class-sellai-returns-requests-table.php:77
+msgid "Termin"
+msgstr ""
+
+#: includes/admin/class-sellai-returns-requests-table.php:78
+msgid "Data"
+msgstr ""
+
+#: includes/admin/class-sellai-returns-requests-table.php:96
+#: includes/admin/class-sellai-returns-requests-table.php:150
+msgid "Przywróć"
+msgstr ""
+
+#: includes/admin/class-sellai-returns-requests-table.php:97
+#: includes/admin/class-sellai-returns-requests-table.php:154
+msgid "Usuń trwale"
+msgstr ""
+
+#: includes/admin/class-sellai-returns-requests-table.php:100
+#: includes/admin/class-sellai-returns-requests-table.php:160
+msgid "Przenieś do kosza"
+msgstr ""
+
+#: includes/admin/class-sellai-returns-requests-table.php:153
+msgid "Trwale usunąć to zgłoszenie? Tej operacji nie można cofnąć."
+msgstr ""
+
+#: includes/admin/class-sellai-returns-requests-table.php:159
+#: includes/admin/class-sellai-returns-settings.php:400
+msgid "Podgląd"
+msgstr ""
+
+#: includes/admin/class-sellai-returns-requests-table.php:178
+msgid "(nieznany)"
+msgstr ""
+
+#: includes/admin/class-sellai-returns-requests-table.php:266
+msgid "Wszystkie statusy"
+msgstr ""
+
+#: includes/admin/class-sellai-returns-requests-table.php:275
+msgid "Wszystkie typy"
+msgstr ""
+
+#: includes/admin/class-sellai-returns-requests-table.php:276
+msgid "Zwroty"
+msgstr ""
+
+#: includes/admin/class-sellai-returns-requests-table.php:277
+msgid "Reklamacje"
+msgstr ""
+
+#: includes/admin/class-sellai-returns-requests-table.php:304
+msgid "Filtruj"
+msgstr ""
+
+#: includes/admin/class-sellai-returns-settings.php:29
+#: includes/admin/class-sellai-returns-settings.php:30
+#: includes/admin/class-sellai-returns-settings.php:190
+msgid "Ustawienia"
+msgstr ""
+
+#: includes/admin/class-sellai-returns-settings.php:113
+msgid "Proszę o przyjęcie zwrotu — zmieniłem zdanie."
+msgstr ""
+
+#: includes/admin/class-sellai-returns-settings.php:153
+msgid "Szablony e-mail"
+msgstr ""
+
+#: includes/admin/class-sellai-returns-settings.php:154
+msgid "Wygląd formularza"
+msgstr ""
+
+#: includes/admin/class-sellai-returns-settings.php:155
+msgid "Numeracja zgłoszeń"
+msgstr ""
+
+#: includes/admin/class-sellai-returns-settings.php:156
+msgid "Prawo konsumenckie"
+msgstr ""
+
+#: includes/admin/class-sellai-returns-settings.php:157
+msgid "Licencja Pro"
+msgstr ""
+
+#: includes/admin/class-sellai-returns-settings.php:188
+#: includes/core/class-sellai-returns-plugin.php:441
+msgid "Zgłoszenia"
+msgstr ""
+
+#: includes/admin/class-sellai-returns-settings.php:196
+msgid "Ustawienia zapisane."
+msgstr ""
+
+#: includes/admin/class-sellai-returns-settings.php:223
+msgid "Status Sell.AI Returns Pro"
+msgstr ""
+
+#: includes/admin/class-sellai-returns-settings.php:229
+msgid "Wtyczka Pro"
+msgstr ""
+
+#: includes/admin/class-sellai-returns-settings.php:230
+msgid "Sell.AI Returns Pro jest zainstalowana i aktywna."
+msgstr ""
+
+#: includes/admin/class-sellai-returns-settings.php:230
+msgid "Sell.AI Returns Pro nie jest zainstalowana."
+msgstr ""
+
+#: includes/admin/class-sellai-returns-settings.php:238
+msgid "Licencja"
+msgstr ""
+
+#: includes/admin/class-sellai-returns-settings.php:242
+msgid "Licencja aktywna — wszystkie funkcje Pro odblokowane."
+msgstr ""
+
+#: includes/admin/class-sellai-returns-settings.php:244
+msgid "Wtyczka Pro zainstalowana, ale licencja nie jest aktywna."
+msgstr ""
+
+#: includes/admin/class-sellai-returns-settings.php:246
+msgid "Brak wtyczki Pro — licencja nie dotyczy."
+msgstr ""
+
+#: includes/admin/class-sellai-returns-settings.php:254
+msgid "Funkcje Pro:"
+msgstr ""
+
+#: includes/admin/class-sellai-returns-settings.php:256
+msgid "Analiza AI zgłoszeń — typ, ryzyko nadużycia, wstępna ocena prawna i rekomendacja"
+msgstr ""
+
+#: includes/admin/class-sellai-returns-settings.php:257
+msgid "Projekty odpowiedzi e-mail do klienta przygotowane przez AI"
+msgstr ""
+
+#: includes/admin/class-sellai-returns-settings.php:258
+msgid "Wybór dostawcy AI: OpenAI lub Anthropic"
+msgstr ""
+
+#: includes/admin/class-sellai-returns-settings.php:259
+msgid "Dwukierunkowa integracja z Base."
+msgstr ""
+
+#: includes/admin/class-sellai-returns-settings.php:262
+msgid "Kup Sell.AI Returns Pro →"
+msgstr ""
+
+#: includes/admin/class-sellai-returns-settings.php:281
+msgid "Identyfikacja sklepu w e-mailach"
+msgstr ""
+
+#: includes/admin/class-sellai-returns-settings.php:284
+msgid "Nazwa sklepu w nagłówku"
+msgstr ""
+
+#: includes/admin/class-sellai-returns-settings.php:287
+msgid "Puste = używa nazwy strony WordPress."
+msgstr ""
+
+#: includes/admin/class-sellai-returns-settings.php:291
+msgid "Tekst stopki"
+msgstr ""
+
+#: includes/admin/class-sellai-returns-settings.php:294
+msgid "Puste = nazwa sklepu + adres strony."
+msgstr ""
+
+#: includes/admin/class-sellai-returns-settings.php:298
+msgid "E-mail do powiadomień"
+msgstr ""
+
+#: includes/admin/class-sellai-returns-settings.php:301
+msgid "Adres, na który trafiają powiadomienia o nowych zgłoszeniach. Puste = adres administratora."
+msgstr ""
+
+#: includes/admin/class-sellai-returns-settings.php:307
+msgid "Kolor akcentu e-maili"
+msgstr ""
+
+#: includes/admin/class-sellai-returns-settings.php:310
+msgid "Kolor nagłówka"
+msgstr ""
+
+#: includes/admin/class-sellai-returns-settings.php:316
+msgid "Kolor tła nagłówka w e-mailach transakcyjnych."
+msgstr ""
+
+#: includes/admin/class-sellai-returns-settings.php:324
+msgid "Podgląd nagłówka"
+msgstr ""
+
+#: includes/admin/class-sellai-returns-settings.php:328
+msgid "Dziękujemy — otrzymaliśmy Twoje zgłoszenie…"
+msgstr ""
+
+#: includes/admin/class-sellai-returns-settings.php:334
+msgid "Podgląd e-mail klienta"
+msgstr ""
+
+#: includes/admin/class-sellai-returns-settings.php:335
+msgid "Podgląd powiadomienia"
+msgstr ""
+
+#: includes/admin/class-sellai-returns-settings.php:345
+msgid "Kolor akcentu formularza"
+msgstr ""
+
+#: includes/admin/class-sellai-returns-settings.php:346
+msgid "Główny kolor przycisków, ramek zaznaczenia i akcentów w formularzu zgłoszenia na stronie sklepu."
+msgstr ""
+
+#: includes/admin/class-sellai-returns-settings.php:349
+msgid "Kolor główny"
+msgstr ""
+
+#: includes/admin/class-sellai-returns-settings.php:361
+msgid "Integracja z WooCommerce — Moje konto"
+msgstr ""
+
+#: includes/admin/class-sellai-returns-settings.php:363
+msgid "Po wybraniu strony z formularzem, przycisk „Zwrót / Reklamacja” pojawi się przy zrealizowanych zamówieniach klienta (Moje konto → Zamówienia)."
+msgstr ""
+
+#: includes/admin/class-sellai-returns-settings.php:367
+msgid "Strona formularza zwrotu"
+msgstr ""
+
+#: includes/admin/class-sellai-returns-settings.php:370
+msgid "— wybierz stronę —"
+msgstr ""
+
+#: includes/admin/class-sellai-returns-settings.php:375
+msgid "Strona ze shortcode [sellai_returns_form]. Puste = brak przycisku w Moim koncie."
+msgstr ""
+
+#: includes/admin/class-sellai-returns-settings.php:382
+msgid "Bezpieczeństwo danych"
+msgstr ""
+
+#: includes/admin/class-sellai-returns-settings.php:385
+msgid "Usuń dane przy odinstalowaniu"
+msgstr ""
+
+#: includes/admin/class-sellai-returns-settings.php:389
+msgid "Usuń wszystkie zgłoszenia, załączniki, tabele i ustawienia po usunięciu wtyczki"
+msgstr ""
+
+#: includes/admin/class-sellai-returns-settings.php:391
+msgid "Uwaga: tej operacji nie można cofnąć. Domyślnie wyłączone — dane zostają zachowane po odinstalowaniu."
+msgstr ""
+
+#: includes/admin/class-sellai-returns-settings.php:402
+#: includes/frontend/class-sellai-returns-form.php:883
+msgid "Wyślij zgłoszenie"
+msgstr ""
+
+#: includes/admin/class-sellai-returns-settings.php:406
+msgid "Zaznaczone pole"
+msgstr ""
+
+#: includes/admin/class-sellai-returns-settings.php:416
+msgid "Format numeru zgłoszenia"
+msgstr ""
+
+#: includes/admin/class-sellai-returns-settings.php:417
+msgid "Numer pojawia się w e-mailach, panelu admina oraz u klientów. Zmiana formatu nie wpływa na stare zgłoszenia."
+msgstr ""
+
+#: includes/admin/class-sellai-returns-settings.php:420
+msgid "Prefiks"
+msgstr ""
+
+#: includes/admin/class-sellai-returns-settings.php:421
+msgid "Tylko litery, cyfry, myślnik, podkreślenie. Maks. 10 znaków."
+msgstr ""
+
+#: includes/admin/class-sellai-returns-settings.php:424
+msgid "Separator"
+msgstr ""
+
+#: includes/admin/class-sellai-returns-settings.php:428
+msgid "Rok w numerze"
+msgstr ""
+
+#: includes/admin/class-sellai-returns-settings.php:429
+msgid "Dodaj rok (np. ZWR-2025-000001)"
+msgstr ""
+
+#: includes/admin/class-sellai-returns-settings.php:432
+msgid "Długość numeru (zera wiodące)"
+msgstr ""
+
+#: includes/admin/class-sellai-returns-settings.php:433
+msgid "Liczba cyfr ID (wypełnianych zerami). Np. 6 → 000042."
+msgstr ""
+
+#: includes/admin/class-sellai-returns-settings.php:437
+msgid "Podgląd formatu:"
+msgstr ""
+
+#: includes/admin/class-sellai-returns-settings.php:445
+msgid "Wyjątki od prawa odstąpienia (art. 38 UPC)"
+msgstr ""
+
+#: includes/admin/class-sellai-returns-settings.php:446
+msgid "Dla zaznaczonych typów produktów formularz zablokuje opcję \"Odstąpienie od umowy (14 dni)\" i wyświetli klientowi odpowiedni komunikat. Rękojmia i inne tryby pozostają dostępne."
+msgstr ""
+
+#: includes/admin/class-sellai-returns-settings.php:449
+msgid "Produkty wirtualne / cyfrowe"
+msgstr ""
+
+#: includes/admin/class-sellai-returns-settings.php:451
+msgid "Automatycznie blokuj odstąpienie dla produktów oznaczonych jako Wirtualny lub Pobieralny w WooCommerce"
+msgstr ""
+
+#: includes/admin/class-sellai-returns-settings.php:452
+msgid "Art. 38 pkt 13 — treści cyfrowe niedostarczane na nośniku materialnym."
+msgstr ""
+
+#: includes/admin/class-sellai-returns-settings.php:456
+msgid "Kategorie wyłączone z odstąpienia"
+msgstr ""
+
+#: includes/admin/class-sellai-returns-settings.php:466
+msgid "Brak kategorii produktów w sklepie."
+msgstr ""
+
+#: includes/admin/class-sellai-returns-settings.php:468
+msgid "Art. 38 pkt 3 — produkty niestandardowe, wytworzone wg specyfikacji lub spersonalizowane."
+msgstr ""
+
+#: includes/admin/class-sellai-returns-settings.php:472
+msgid "Tagi wyłączone z odstąpienia"
+msgstr ""
+
+#: includes/admin/class-sellai-returns-settings.php:482
+msgid "Brak tagów produktów w sklepie."
+msgstr ""
+
+#: includes/admin/class-sellai-returns-settings.php:484
+msgid "Tagi możesz użyć dla produktów higienicznych (art. 38 pkt 5), szybko psujących się (pkt 4) itp."
+msgstr ""
+
+#: includes/admin/class-sellai-returns-settings.php:494
+msgid "Zapisz ustawienia"
+msgstr ""
+
+#: includes/admin/class-sellai-returns-settings.php:558
+msgid "Serwer Nginx — załączniki chronione tylko losowymi nazwami plików"
+msgstr ""
+
+#: includes/admin/class-sellai-returns-settings.php:559
+msgid "Nginx nie odczytuje pliku .htaccess, który blokuje bezpośredni dostęp do folderu z załącznikami zgłoszeń. Dodaj do konfiguracji serwera regułę:"
+msgstr ""
+
+#: includes/core/class-sellai-returns-attachments.php:174
+msgid "Nie znaleziono pliku."
+msgstr ""
+
+#: includes/core/class-sellai-returns-plugin.php:67
 msgid "Sell.AI Returns"
 msgstr ""
 
-#: includes/core/class-sellai-returns-plugin.php
-msgid "Returns"
+#: includes/core/class-sellai-returns-plugin.php:68
+msgid "Zwroty/Reklamacje"
 msgstr ""
 
-#: includes/core/class-sellai-returns-plugin.php
-msgid "You do not have permission to access this page."
+#. translators: %d: liczba zgłoszeń przeniesionych do kosza
+#: includes/core/class-sellai-returns-plugin.php:217
+#, php-format
+msgid "Przeniesiono %d zgłoszenie do kosza."
+msgid_plural "Przeniesiono %d zgłoszenia/zgłoszeń do kosza."
+msgstr[0] ""
+msgstr[1] ""
+
+#. translators: %d: liczba przywróconych zgłoszeń
+#: includes/core/class-sellai-returns-plugin.php:226
+#, php-format
+msgid "Przywrócono %d zgłoszenie."
+msgid_plural "Przywrócono %d zgłoszenia/zgłoszeń."
+msgstr[0] ""
+msgstr[1] ""
+
+#. translators: %d: liczba usuniętych zgłoszeń
+#: includes/core/class-sellai-returns-plugin.php:237
+#, php-format
+msgid "Trwale usunięto %d zgłoszenie."
+msgid_plural "Trwale usunięto %d zgłoszenia/zgłoszeń."
+msgstr[0] ""
+msgstr[1] ""
+
+#: includes/core/class-sellai-returns-plugin.php:255
+msgid "Sell.AI Returns Pro zainstalowane"
 msgstr ""
 
-#: includes/core/class-sellai-returns-plugin.php
-msgid "Sell.AI Returns is active. Full admin panel coming soon."
+#: includes/core/class-sellai-returns-plugin.php:257
+msgid "Licencja nie jest aktywna. Aktywuj ją, aby odblokować analizę AI, integrację Base. i więcej."
 msgstr ""
 
-#: includes/core/class-sellai-returns-plugin.php
-msgid "Settings"
+#: includes/core/class-sellai-returns-plugin.php:260
+#: includes/core/class-sellai-returns-plugin.php:406
+#: includes/pro-bridge/class-sellai-returns-feature-gate.php:83
+msgid "Aktywuj licencję →"
 msgstr ""
 
-#: includes/pro-bridge/class-sellai-returns-feature-gate.php
-msgid "Upgrade to Pro →"
+#: includes/core/class-sellai-returns-plugin.php:275
+msgid "Łącznie"
+msgstr ""
+
+#: includes/core/class-sellai-returns-plugin.php:280
+msgid "Ten miesiąc"
+msgstr ""
+
+#: includes/core/class-sellai-returns-plugin.php:290
+msgid "W trakcie"
+msgstr ""
+
+#: includes/core/class-sellai-returns-plugin.php:313
+msgid "Szukaj zgłoszeń"
+msgstr ""
+
+#: includes/core/class-sellai-returns-plugin.php:387
+msgid "AI Analiza zgłoszenia"
+msgstr ""
+
+#: includes/core/class-sellai-returns-plugin.php:389
+msgid "Automatyczna klasyfikacja, ocena zasadności i sugerowana odpowiedź dla klienta."
+msgstr ""
+
+#: includes/core/class-sellai-returns-plugin.php:400
+msgid "Funkcja Pro"
+msgstr ""
+
+#: includes/core/class-sellai-returns-plugin.php:403
+msgid "Wtyczka Pro jest zainstalowana — aktywuj licencję, aby odblokować analizę AI."
+msgstr ""
+
+#: includes/core/class-sellai-returns-plugin.php:423
+msgid "Gdy składasz zgłoszenie zwrotu lub reklamacji, zapisujemy: imię i nazwisko, adres e-mail, numer zamówienia, wybrane produkty wraz z powodem zgłoszenia, opis zgłoszenia, przesłane załączniki (zdjęcia i dokumenty) oraz historię zmian statusu zgłoszenia."
+msgstr ""
+
+#: includes/core/class-sellai-returns-plugin.php:424
+msgid "Aby potwierdzić adres e-mail, wysyłamy jednorazowy kod weryfikacyjny. Kody są ważne 15 minut i są automatycznie usuwane po 24 godzinach."
+msgstr ""
+
+#: includes/core/class-sellai-returns-plugin.php:425
+msgid "Dane są przechowywane w bazie danych tego sklepu, a załączniki w prywatnym katalogu na serwerze sklepu. Załączniki są udostępniane wyłącznie obsłudze sklepu oraz zalogowanemu klientowi, który złożył zgłoszenie."
+msgstr ""
+
+#: includes/core/class-sellai-returns-plugin.php:426
+msgid "Dane zgłoszenia, w tym załączniki, są usuwane, gdy sklep trwale usunie zgłoszenie."
+msgstr ""
+
+#: includes/core/class-sellai-returns-privacy.php:36
+#: includes/core/class-sellai-returns-privacy.php:48
+msgid "Sell.AI Returns — zgłoszenia"
+msgstr ""
+
+#: includes/core/class-sellai-returns-privacy.php:66
+#: includes/email/class-sellai-returns-mailer.php:231
+#: includes/email/class-sellai-returns-mailer.php:299
+msgid "Numer zgłoszenia"
+msgstr ""
+
+#: includes/core/class-sellai-returns-privacy.php:67
+#: includes/email/class-sellai-returns-mailer.php:232
+#: includes/email/class-sellai-returns-mailer.php:300
+msgid "Data i godzina złożenia"
+msgstr ""
+
+#: includes/core/class-sellai-returns-privacy.php:69
+msgid "Data rozpatrzenia"
+msgstr ""
+
+#: includes/core/class-sellai-returns-privacy.php:73
+msgid "Imię i nazwisko"
+msgstr ""
+
+#: includes/core/class-sellai-returns-privacy.php:74
+#: includes/frontend/class-sellai-returns-form.php:148
+msgid "E-mail"
+msgstr ""
+
+#: includes/core/class-sellai-returns-privacy.php:76
+#: includes/frontend/class-sellai-returns-form.php:149
+msgid "Produkty"
+msgstr ""
+
+#: includes/core/class-sellai-returns-privacy.php:84
+#: includes/woocommerce/class-sellai-returns-wc-integration.php:448
+msgid "Wiadomości od sklepu"
+msgstr ""
+
+#: includes/core/class-sellai-returns-privacy.php:102
+msgid "Zgłoszenia zwrotów i reklamacji"
+msgstr ""
+
+#: includes/core/class-sellai-returns-privacy.php:132
+msgid "Usunięto"
+msgstr ""
+
+#: includes/core/class-sellai-returns-privacy.php:134
+msgid "[usunięto]"
+msgstr ""
+
+#: includes/core/class-sellai-returns-privacy.php:148
+msgid "Nie udało się zanonimizować części zgłoszeń Sell.AI Returns."
+msgstr ""
+
+#. translators: 1: nazwa sklepu, 2: kod
+#: includes/email/class-sellai-returns-mailer.php:35
+#, php-format
+msgid "[%1$s] Twój kod weryfikacyjny: %2$s"
+msgstr ""
+
+#: includes/email/class-sellai-returns-mailer.php:50
+msgid "Kod weryfikacyjny:"
+msgstr ""
+
+#: includes/email/class-sellai-returns-mailer.php:52
+msgid "Kod jest ważny przez 15 minut."
+msgstr ""
+
+#. translators: 1: nazwa sklepu, 2: numer zgłoszenia
+#: includes/email/class-sellai-returns-mailer.php:72
+#, php-format
+msgid "[%1$s] Zgłoszenie nr %2$d przyjęte — odpowiemy w ciągu 14 dni"
+msgstr ""
+
+#. translators: 1: nazwa sklepu, 2: typ zgłoszenia, 3: numer
+#: includes/email/class-sellai-returns-mailer.php:112
+#, php-format
+msgid "[%1$s] Nowe zgłoszenie — %2$s nr %3$d"
+msgstr ""
+
+#: includes/email/class-sellai-returns-mailer.php:172
+#: includes/frontend/class-sellai-returns-form.php:766
+msgid "Kod weryfikacyjny"
+msgstr ""
+
+#: includes/email/class-sellai-returns-mailer.php:174
+msgid "Aby przejść dalej w formularzu zgłoszenia, wpisz poniższy kod:"
+msgstr ""
+
+#: includes/email/class-sellai-returns-mailer.php:180
+msgid "Kod jest ważny przez 15 minut. Jeśli nie składałeś/aś zgłoszenia, zignoruj tę wiadomość."
+msgstr ""
+
+#. translators: %s: numer zgłoszenia
+#: includes/email/class-sellai-returns-mailer.php:222
+#, php-format
+msgid "Zgłoszenie %s przyjęte"
+msgstr ""
+
+#: includes/email/class-sellai-returns-mailer.php:228
+msgid "Dziękujemy — otrzymaliśmy Twoje zgłoszenie i odpowiemy w ciągu 14 dni."
+msgstr ""
+
+#: includes/email/class-sellai-returns-mailer.php:238
+msgid "Twój opis:"
+msgstr ""
+
+#. translators: %s: adres e-mail administratora
+#: includes/email/class-sellai-returns-mailer.php:245
+#, php-format
+msgid "Pytania? Odpowiedz na ten e-mail lub skontaktuj się z nami pod adresem %s."
+msgstr ""
+
+#. translators: 1: typ zgłoszenia, 2: numer
+#: includes/email/class-sellai-returns-mailer.php:290
+#, php-format
+msgid "Nowe zgłoszenie — %1$s %2$s"
+msgstr ""
+
+#: includes/email/class-sellai-returns-mailer.php:305
+msgid "Opis klienta:"
+msgstr ""
+
+#: includes/email/class-sellai-returns-mailer.php:310
+msgid "Zobacz w panelu administratora →"
+msgstr ""
+
+#: includes/frontend/class-sellai-returns-form-validator.php:47
+msgid "Podaj adres e-mail."
+msgstr ""
+
+#: includes/frontend/class-sellai-returns-form-validator.php:51
+msgid "Podaj prawidłowy adres e-mail."
+msgstr ""
+
+#: includes/frontend/class-sellai-returns-form-validator.php:66
+msgid "Kod weryfikacyjny musi składać się z 6 cyfr."
+msgstr ""
+
+#: includes/frontend/class-sellai-returns-form-validator.php:102
+msgid "Wybierz zamówienie."
+msgstr ""
+
+#: includes/frontend/class-sellai-returns-form-validator.php:104
+msgid "Nieprawidłowe zamówienie dla tej sesji weryfikacji."
+msgstr ""
+
+#: includes/frontend/class-sellai-returns-form-validator.php:110
+#: includes/frontend/class-sellai-returns-form-validator.php:114
+#: includes/frontend/class-sellai-returns-form.php:104
+msgid "Wybierz co najmniej jeden produkt."
+msgstr ""
+
+#: includes/frontend/class-sellai-returns-form-validator.php:119
+msgid "Wybierz powód zwrotu dla każdego produktu."
+msgstr ""
+
+#: includes/frontend/class-sellai-returns-form-validator.php:129
+msgid "Opisz problem (min. 10 znaków)."
+msgstr ""
+
+#. translators: %d: maks. liczba znaków
+#: includes/frontend/class-sellai-returns-form-validator.php:133
+#, php-format
+msgid "Opis jest zbyt długi (maks. %d znaków)."
+msgstr ""
+
+#. translators: %d: maks. liczba załączników
+#: includes/frontend/class-sellai-returns-form-validator.php:160
+#, php-format
+msgid "Możesz przesłać maksymalnie %d pliki/plików."
+msgstr ""
+
+#. translators: 1: nazwa pliku, 2: kod błędu
+#: includes/frontend/class-sellai-returns-form-validator.php:175
+#, php-format
+msgid "Nie udało się przesłać pliku „%1$s\" (błąd przesyłania %2$d)."
+msgstr ""
+
+#. translators: %s: nazwa pliku
+#: includes/frontend/class-sellai-returns-form-validator.php:185
+#, php-format
+msgid "Plik „%s\" jest za duży. Maks. rozmiar to 5 MB."
+msgstr ""
+
+#. translators: %s: nazwa pliku
+#: includes/frontend/class-sellai-returns-form-validator.php:194
+#, php-format
+msgid "Niedozwolony typ pliku „%s\". Dozwolone: jpg, png, webp, gif, pdf."
+msgstr ""
+
+#: includes/frontend/class-sellai-returns-form.php:100
+msgid "Wysyłanie…"
+msgstr ""
+
+#: includes/frontend/class-sellai-returns-form.php:101
+msgid "Weryfikowanie…"
+msgstr ""
+
+#: includes/frontend/class-sellai-returns-form.php:102
+msgid "Wysyłanie zgłoszenia…"
+msgstr ""
+
+#: includes/frontend/class-sellai-returns-form.php:103
+msgid "Coś poszło nie tak. Spróbuj ponownie."
+msgstr ""
+
+#: includes/frontend/class-sellai-returns-form.php:105
+msgid "Wybierz powód zwrotu dla każdego zaznaczonego produktu."
+msgstr ""
+
+#: includes/frontend/class-sellai-returns-form.php:106
+msgid "Napisz opis zgłoszenia."
+msgstr ""
+
+#: includes/frontend/class-sellai-returns-form.php:107
+msgid "Wczytywanie zamówienia…"
+msgstr ""
+
+#: includes/frontend/class-sellai-returns-form.php:108
+msgid "dni temu"
+msgstr ""
+
+#. translators: %d: number of days since the order was placed
+#: includes/frontend/class-sellai-returns-form.php:110
+#, php-format
+msgid "Twoje zamówienie ma %d dni — możesz skorzystać z prawa odstąpienia od umowy bez podawania przyczyny (14-dniowy termin)."
+msgstr ""
+
+#: includes/frontend/class-sellai-returns-form.php:111
+msgid "Ilość:"
+msgstr ""
+
+#. translators: 1: current step number, 2: total number of steps, 3: step name
+#: includes/frontend/class-sellai-returns-form.php:113
+#, php-format
+msgid "Krok %1$d z %2$d: %3$s"
+msgstr ""
+
+#: includes/frontend/class-sellai-returns-form.php:115
+msgid "Weryfikacja"
+msgstr ""
+
+#: includes/frontend/class-sellai-returns-form.php:116
+msgid "Produkty i powód"
+msgstr ""
+
+#: includes/frontend/class-sellai-returns-form.php:117
+msgid "Opis i zdjęcia"
+msgstr ""
+
+#: includes/frontend/class-sellai-returns-form.php:118
+msgid "Podsumowanie"
+msgstr ""
+
+#: includes/frontend/class-sellai-returns-form.php:122
+#: includes/models/class-sellai-returns-request.php:157
+msgid "Odstąpienie od umowy (14 dni)"
+msgstr ""
+
+#: includes/frontend/class-sellai-returns-form.php:123
+#: includes/models/class-sellai-returns-request.php:158
+msgid "Reklamacja jakościowa (rękojmia)"
+msgstr ""
+
+#: includes/frontend/class-sellai-returns-form.php:126
+#: includes/models/class-sellai-returns-request.php:162
+msgid "Różne podstawy prawne"
+msgstr ""
+
+#: includes/frontend/class-sellai-returns-form.php:129
+msgid "niedostępne — produkt wyłączony (art. 38)"
+msgstr ""
+
+#: includes/frontend/class-sellai-returns-form.php:130
+msgid "Powód dla tego produktu:"
+msgstr ""
+
+#: includes/frontend/class-sellai-returns-form.php:131
+msgid "Wybierz powód…"
+msgstr ""
+
+#: includes/frontend/class-sellai-returns-form.php:140
+msgid "To zamówienie zawiera produkty cyfrowe lub wirtualne — prawo odstąpienia od umowy nie przysługuje (art. 38 pkt 13 ustawy o prawach konsumenta)."
+msgstr ""
+
+#: includes/frontend/class-sellai-returns-form.php:141
+msgid "To zamówienie zawiera produkty wytworzone na indywidualne zamówienie lub spersonalizowane — prawo odstąpienia od umowy nie przysługuje (art. 38 pkt 3 ustawy o prawach konsumenta)."
+msgstr ""
+
+#: includes/frontend/class-sellai-returns-form.php:142
+msgid "Kod wysłany ponownie."
+msgstr ""
+
+#: includes/frontend/class-sellai-returns-form.php:143
+msgid "Dostępne odstąpienie (14 dni)"
+msgstr ""
+
+#. translators: abbreviation of "pieces", shown after a quantity
+#: includes/frontend/class-sellai-returns-form.php:146
+msgid "szt."
+msgstr ""
+
+#: includes/frontend/class-sellai-returns-form.php:147
+msgid "Usuń plik"
+msgstr ""
+
+#: includes/frontend/class-sellai-returns-form.php:151
+#: includes/frontend/class-sellai-returns-form.php:845
+msgid "Zdjęcia"
+msgstr ""
+
+#. translators: %d: number of attached files
+#: includes/frontend/class-sellai-returns-form.php:153
+#, php-format
+msgid "%d plik(i)"
+msgstr ""
+
+#: includes/frontend/class-sellai-returns-form.php:174
+msgid "Nieznana akcja."
+msgstr ""
+
+#: includes/frontend/class-sellai-returns-form.php:194
+msgid "Zbyt wiele prób. Odczekaj godzinę i spróbuj ponownie."
+msgstr ""
+
+#. translators: %s: email
+#: includes/frontend/class-sellai-returns-form.php:205
+#, php-format
+msgid "Kod wysłany na %s. Sprawdź skrzynkę (ważny 15 minut)."
+msgstr ""
+
+#: includes/frontend/class-sellai-returns-form.php:233
+msgid "Nieprawidłowy lub wygasły kod. Sprawdź kod lub wyślij nowy."
+msgstr ""
+
+#: includes/frontend/class-sellai-returns-form.php:242
+msgid "Nie znaleziono zamówień powiązanych z tym adresem e-mail."
+msgstr ""
+
+#: includes/frontend/class-sellai-returns-form.php:271
+msgid "Musisz być zalogowany."
+msgstr ""
+
+#: includes/frontend/class-sellai-returns-form.php:280
+msgid "Brak identyfikatora zamówienia."
+msgstr ""
+
+#: includes/frontend/class-sellai-returns-form.php:288
+#: includes/frontend/class-sellai-returns-form.php:356
+msgid "Zamówienie nie zostało znalezione."
+msgstr ""
+
+#: includes/frontend/class-sellai-returns-form.php:296
+#: includes/frontend/class-sellai-returns-form.php:363
+msgid "To zamówienie nie należy do Twojego konta."
+msgstr ""
+
+#: includes/frontend/class-sellai-returns-form.php:339
+msgid "Sesja wygasła. Zacznij od nowa i zweryfikuj adres e-mail."
+msgstr ""
+
+#: includes/frontend/class-sellai-returns-form.php:366
+msgid "To zamówienie nie należy do podanego adresu e-mail."
+msgstr ""
+
+#: includes/frontend/class-sellai-returns-form.php:373
+msgid "Wybrano produkt spoza tego zamówienia."
+msgstr ""
+
+#: includes/frontend/class-sellai-returns-form.php:382
+msgid "Prawo odstąpienia od umowy nie przysługuje dla tego zamówienia — zawiera produkty wyłączone na podstawie art. 38 ustawy o prawach konsumenta. Wybierz inny powód (np. reklamację jakościową)."
+msgstr ""
+
+#: includes/frontend/class-sellai-returns-form.php:428
+msgid "Nie udało się zapisać zgłoszenia. Spróbuj ponownie."
+msgstr ""
+
+#: includes/frontend/class-sellai-returns-form.php:441
+msgid "Zgłoszenie złożone przez formularz"
+msgstr ""
+
+#: includes/frontend/class-sellai-returns-form.php:455
+msgid "Zgłoszenie zostało wysłane. Za chwilę otrzymasz e-mail z potwierdzeniem."
+msgstr ""
+
+#: includes/frontend/class-sellai-returns-form.php:706
+msgid "Błąd weryfikacji bezpieczeństwa. Odśwież stronę i spróbuj ponownie."
+msgstr ""
+
+#: includes/frontend/class-sellai-returns-form.php:724
+msgid "Zgłoś zwrot lub reklamację"
+msgstr ""
+
+#: includes/frontend/class-sellai-returns-form.php:725
+msgid "Wypełnij krótki formularz — zajmie Ci to około 3 minut. Otrzymasz potwierdzenie na e-mail i będziesz mógł śledzić status zgłoszenia."
+msgstr ""
+
+#: includes/frontend/class-sellai-returns-form.php:729
+msgid "Postęp formularza"
+msgstr ""
+
+#: includes/frontend/class-sellai-returns-form.php:743
+msgid "Podaj swój adres e-mail"
+msgstr ""
+
+#: includes/frontend/class-sellai-returns-form.php:744
+msgid "Wyślemy jednorazowy kod weryfikacyjny. To pozwoli nam dopasować Twoje zamówienia."
+msgstr ""
+
+#: includes/frontend/class-sellai-returns-form.php:746
+msgid "Adres e-mail"
+msgstr ""
+
+#: includes/frontend/class-sellai-returns-form.php:752
+msgid "Wyślij kod →"
+msgstr ""
+
+#: includes/frontend/class-sellai-returns-form.php:760
+msgid "Wprowadź kod weryfikacyjny"
+msgstr ""
+
+#: includes/frontend/class-sellai-returns-form.php:762
+msgid "Wysłaliśmy 6-cyfrowy kod na adres"
+msgstr ""
+
+#: includes/frontend/class-sellai-returns-form.php:770
+msgid "Nie dostałeś kodu?"
+msgstr ""
+
+#: includes/frontend/class-sellai-returns-form.php:771
+msgid "Wyślij ponownie"
+msgstr ""
+
+#: includes/frontend/class-sellai-returns-form.php:776
+#: includes/frontend/class-sellai-returns-form.php:796
+#: includes/frontend/class-sellai-returns-form.php:825
+#: includes/frontend/class-sellai-returns-form.php:860
+#: includes/frontend/class-sellai-returns-form.php:880
+msgid "Wstecz"
+msgstr ""
+
+#: includes/frontend/class-sellai-returns-form.php:779
+msgid "Weryfikuj →"
+msgstr ""
+
+#: includes/frontend/class-sellai-returns-form.php:787
+msgid "Wybierz zamówienie"
+msgstr ""
+
+#: includes/frontend/class-sellai-returns-form.php:789
+msgid "Zamówienia powiązane z adresem"
+msgstr ""
+
+#: includes/frontend/class-sellai-returns-form.php:792
+msgid "Lista zamówień"
+msgstr ""
+
+#: includes/frontend/class-sellai-returns-form.php:799
+msgid "Dalej: Produkty →"
+msgstr ""
+
+#: includes/frontend/class-sellai-returns-form.php:811
+msgid "Wybierz produkty z zamówienia"
+msgstr ""
+
+#: includes/frontend/class-sellai-returns-form.php:814
+msgid "Zaznacz produkty, których dotyczy zgłoszenie, i wybierz powód dla każdego z nich"
+msgstr ""
+
+#: includes/frontend/class-sellai-returns-form.php:818
+msgid "Lista produktów"
+msgstr ""
+
+#: includes/frontend/class-sellai-returns-form.php:820
+msgid "Podstawa prawna zgłoszenia (odstąpienie, rękojmia itd.) zostanie ustalona automatycznie na podstawie wybranych powodów."
+msgstr ""
+
+#: includes/frontend/class-sellai-returns-form.php:828
+msgid "Dalej: Opis i zdjęcia →"
+msgstr ""
+
+#: includes/frontend/class-sellai-returns-form.php:838
+#: includes/woocommerce/class-sellai-returns-wc-integration.php:362
+msgid "Opis zgłoszenia"
+msgstr ""
+
+#: includes/frontend/class-sellai-returns-form.php:839
+msgid "Opisz problem — im więcej szczegółów, tym szybciej pomożemy"
+msgstr ""
+
+#: includes/frontend/class-sellai-returns-form.php:841
+msgid "Opisz dokładnie problem, wadę lub powód zgłoszenia…"
+msgstr ""
+
+#: includes/frontend/class-sellai-returns-form.php:845
+msgid "opcjonalnie"
+msgstr ""
+
+#: includes/frontend/class-sellai-returns-form.php:846
+msgid "Zdjęcia znacznie przyspieszą rozpatrzenie zgłoszenia"
+msgstr ""
+
+#: includes/frontend/class-sellai-returns-form.php:848
+msgid "Dodaj zdjęcia"
+msgstr ""
+
+#: includes/frontend/class-sellai-returns-form.php:850
+msgid "Przeciągnij zdjęcia tutaj lub kliknij"
+msgstr ""
+
+#: includes/frontend/class-sellai-returns-form.php:851
+msgid "Do 3 plików, maks. 5 MB każdy · JPG, PNG, WebP, PDF"
+msgstr ""
+
+#: includes/frontend/class-sellai-returns-form.php:863
+msgid "Dalej: Podsumowanie →"
+msgstr ""
+
+#: includes/frontend/class-sellai-returns-form.php:873
+msgid "Podsumowanie zgłoszenia"
+msgstr ""
+
+#: includes/frontend/class-sellai-returns-form.php:874
+msgid "Sprawdź dane przed wysłaniem"
+msgstr ""
+
+#: includes/frontend/class-sellai-returns-form.php:893
+msgid "Zgłoszenie wysłane!"
+msgstr ""
+
+#: includes/models/class-sellai-returns-request.php:149
+msgid "Zwrot"
+msgstr ""
+
+#: includes/models/class-sellai-returns-request.php:150
+msgid "Reklamacja"
+msgstr ""
+
+#: includes/models/class-sellai-returns-request.php:159
+msgid "Gwarancja"
+msgstr ""
+
+#: includes/models/class-sellai-returns-request.php:180
+msgid "Zwrot pieniędzy"
+msgstr ""
+
+#: includes/models/class-sellai-returns-request.php:181
+msgid "Wymiana towaru"
+msgstr ""
+
+#: includes/models/class-sellai-returns-request.php:182
+msgid "Naprawa"
+msgstr ""
+
+#: includes/models/class-sellai-returns-request.php:183
+msgid "Obniżenie ceny"
+msgstr ""
+
+#: includes/pro-bridge/class-sellai-returns-feature-gate.php:87
+msgid "Kup Pro →"
+msgstr ""
+
+#: includes/woocommerce/class-sellai-returns-wc-integration.php:119
+#: includes/woocommerce/class-sellai-returns-wc-integration.php:135
+msgid "Zwroty i reklamacje"
+msgstr ""
+
+#: includes/woocommerce/class-sellai-returns-wc-integration.php:175
+msgid "Nowe zgłoszenie"
+msgstr ""
+
+#: includes/woocommerce/class-sellai-returns-wc-integration.php:183
+msgid "Nie masz jeszcze żadnych zgłoszeń zwrotu ani reklamacji."
+msgstr ""
+
+#: includes/woocommerce/class-sellai-returns-wc-integration.php:191
+#: includes/woocommerce/class-sellai-returns-wc-integration.php:202
+msgid "Numer"
+msgstr ""
+
+#: includes/woocommerce/class-sellai-returns-wc-integration.php:193
+#: includes/woocommerce/class-sellai-returns-wc-integration.php:217
+msgid "Typ"
+msgstr ""
+
+#: includes/woocommerce/class-sellai-returns-wc-integration.php:195
+#: includes/woocommerce/class-sellai-returns-wc-integration.php:223
+#: includes/woocommerce/class-sellai-returns-wc-integration.php:318
+msgid "Data złożenia"
+msgstr ""
+
+#: includes/woocommerce/class-sellai-returns-wc-integration.php:196
+#: includes/woocommerce/class-sellai-returns-wc-integration.php:231
+msgid "Akcje"
+msgstr ""
+
+#: includes/woocommerce/class-sellai-returns-wc-integration.php:233
+msgid "Szczegóły"
+msgstr ""
+
+#: includes/woocommerce/class-sellai-returns-wc-integration.php:249
+msgid "Poprzednia"
+msgstr ""
+
+#: includes/woocommerce/class-sellai-returns-wc-integration.php:254
+msgid "Następna"
+msgstr ""
+
+#: includes/woocommerce/class-sellai-returns-wc-integration.php:274
+msgid "Zgłoszenie nie zostało znalezione."
+msgstr ""
+
+#: includes/woocommerce/class-sellai-returns-wc-integration.php:295
+msgid "Moje zwroty i reklamacje"
+msgstr ""
+
+#: includes/woocommerce/class-sellai-returns-wc-integration.php:308
+msgid "Termin minął"
+msgstr ""
+
+#: includes/woocommerce/class-sellai-returns-wc-integration.php:378
+#: includes/woocommerce/class-sellai-returns-wc-integration.php:388
+msgid "Produkt"
+msgstr ""
+
+#: includes/woocommerce/class-sellai-returns-wc-integration.php:379
+#: includes/woocommerce/class-sellai-returns-wc-integration.php:402
+msgid "Ilość"
+msgstr ""
+
+#: includes/woocommerce/class-sellai-returns-wc-integration.php:381
+#: includes/woocommerce/class-sellai-returns-wc-integration.php:406
+msgid "Powód"
+msgstr ""
+
+#: includes/woocommerce/class-sellai-returns-wc-integration.php:464
+msgid "Historia zgłoszenia"
+msgstr ""
+
+#: includes/woocommerce/class-sellai-returns-wc-integration.php:491
+msgid "Wróć do listy zgłoszeń"
+msgstr ""
+
+#: includes/woocommerce/class-sellai-returns-wc-integration.php:513
+msgid "Zwrot / Reklamacja"
+msgstr ""
+
+#: includes/woocommerce/class-sellai-returns-wc-integration.php:531
+msgid "Złóż zwrot lub reklamację"
+msgstr ""
+
+#: sell-ai-returns.php:46
+msgid "wymaga zainstalowanego i aktywnego WooCommerce."
+msgstr ""
+
+#. translators: %s: current PHP version
+#: sell-ai-returns.php:54
+#, php-format
+msgid "wymaga PHP 8.1 lub nowszego. Twój serwer używa PHP %s."
+msgstr ""
+
+#. translators: %s: aktualna wersja PHP
+#: sell-ai-returns.php:108
+#, php-format
+msgid "Sell.AI Returns wymaga PHP 8.1 lub nowszego. Twój serwer używa PHP %s."
+msgstr ""
+
+#. translators: %s: aktualna wersja PHP
+#: sell-ai-returns.php:108
+msgid "Błąd aktywacji wtyczki"
+msgstr ""
+
+#: sell-ai-returns.php:163
+msgid "Sell.AI Returns — wymagana konfiguracja SMTP"
+msgstr ""
+
+#. translators: 1: link WP Mail SMTP, 2: link Brevo
+#: sell-ai-returns.php:167
+#, php-format
+msgid "Brak pluginu SMTP — kody weryfikacyjne i potwierdzenia zgłoszeń mogą nie docierać do klientów korzystających z Gmaila i Outlooka. Zainstaluj %1$s i połącz z darmowym kontem %2$s (300 e-maili/dzień)."
+msgstr ""
+
+#: sell-ai-returns.php:172
+msgid "Ukryj powiadomienie"
 msgstr ""

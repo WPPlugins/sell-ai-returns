@@ -55,11 +55,14 @@ class SellAI_Returns_Activator {
 	}
 
 	/**
-	 * Schedule recurring cron events.
+	 * Schedule recurring cron events. Also called on version upgrade.
 	 */
-	private static function schedule_cron(): void {
-		if ( ! wp_next_scheduled( 'sellai_returns_monthly_reset_check' ) ) {
-			wp_schedule_event( time(), 'daily', 'sellai_returns_monthly_reset_check' );
+	public static function schedule_cron(): void {
+		// Leftover of the monthly submission limit removed in 1.5.0 — it has no handler.
+		wp_clear_scheduled_hook( 'sellai_returns_monthly_reset_check' );
+
+		if ( ! wp_next_scheduled( 'sellai_returns_daily_cleanup' ) ) {
+			wp_schedule_event( time(), 'daily', 'sellai_returns_daily_cleanup' );
 		}
 	}
 

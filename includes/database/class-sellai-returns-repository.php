@@ -99,6 +99,31 @@ class SellAI_Returns_Repository {
 	}
 
 	/**
+	 * Fetch a request for a customer-facing view: only when it belongs to the
+	 * given WP user account and is not in the trash.
+	 */
+	public static function get_for_customer( int $id, int $customer_id ): ?SellAI_Returns_Request {
+		global $wpdb;
+
+		if ( $customer_id <= 0 ) {
+			return null;
+		}
+
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, PluginCheck.Security.DirectDB.UnescapedDBParameter -- direct query on a custom plugin table; trusted table name interpolated, all values prepared.
+		$row = $wpdb->get_row(
+			$wpdb->prepare(
+				// phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.PreparedSQL.InterpolatedNotPrepared, PluginCheck.Security.DirectDB.UnescapedDBParameter -- table name from internal whitelist; all values are prepared with $wpdb->prepare().
+				'SELECT * FROM ' . self::table( 'requests' ) . ' WHERE id = %d AND customer_id = %d AND deleted_at IS NULL LIMIT 1',
+				$id,
+				$customer_id
+			),
+			ARRAY_A
+		);
+
+		return $row ? SellAI_Returns_Request::from_row( $row ) : null;
+	}
+
+	/**
 	 * Update specific fields on a request. Always stamps updated_at.
 	 *
 	 * @param array<string, mixed> $data  Columns to update (id and created_at are ignored).
@@ -153,10 +178,16 @@ class SellAI_Returns_Repository {
 	}
 
 	/**
-	 * Permanently delete a request and all its related rows (notes, status log, attachments).
+	 * Permanently delete a request and all its related rows (notes, status log, attachments),
+	 * including the uploaded attachment files.
 	 */
 	public static function delete( int $id ): bool {
 		global $wpdb;
+
+		// Files first — the attachment rows are the only record of their paths.
+		foreach ( self::get_attachments( $id ) as $attachment ) {
+			SellAI_Returns_Attachments::delete_file( (string) $attachment['file_path'] );
+		}
 
 		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, PluginCheck.Security.DirectDB.UnescapedDBParameter -- direct query on a custom plugin table; trusted table name interpolated, all values prepared.
 		$wpdb->delete( self::table( 'notes' ), [ 'request_id' => $id ], [ '%d' ] );
@@ -226,28 +257,32 @@ class SellAI_Returns_Repository {
 	}
 
 	/**
-	 * Fetch requests for a customer — matches by customer_id, or by email when
-	 * the request was submitted without a logged-in account (customer_id = 0).
+	 * Fetch non-trashed requests submitted from the given WP user account.
+	 *
+	 * Guest requests (customer_id = 0) are never matched by email: account
+	 * emails are not verified, so they do not prove ownership.
 	 *
 	 * @return SellAI_Returns_Request[]
 	 */
 	public static function get_by_customer(
 		int $customer_id,
-		string $email,
 		int $per_page = 10,
 		int $page = 1
 	): array {
 		global $wpdb;
+
+		if ( $customer_id <= 0 ) {
+			return [];
+		}
 
 		$offset = max( 0, $page - 1 ) * $per_page;
 
 		$sql = $wpdb->prepare(
 			// phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.PreparedSQL.InterpolatedNotPrepared, PluginCheck.Security.DirectDB.UnescapedDBParameter -- table name from internal whitelist; all values are prepared with $wpdb->prepare().
 			'SELECT * FROM ' . self::table( 'requests' )
-			. ' WHERE (customer_id = %d OR (customer_id = 0 AND customer_email = %s)) AND deleted_at IS NULL'
+			. ' WHERE customer_id = %d AND deleted_at IS NULL'
 			. ' ORDER BY created_at DESC LIMIT %d OFFSET %d',
 			$customer_id,
-			$email,
 			$per_page,
 			$offset
 		);
@@ -262,27 +297,63 @@ class SellAI_Returns_Repository {
 	}
 
 	/**
-	 * Count requests for a customer (same OR logic as get_by_customer).
+	 * Count requests for a customer (same scope as get_by_customer).
 	 */
-	public static function count_by_customer( int $customer_id, string $email ): int {
+	public static function count_by_customer( int $customer_id ): int {
 		global $wpdb;
+
+		if ( $customer_id <= 0 ) {
+			return 0;
+		}
 
 		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, PluginCheck.Security.DirectDB.UnescapedDBParameter -- direct query on a custom plugin table; trusted table name interpolated, all values prepared.
 		return (int) $wpdb->get_var(
 			$wpdb->prepare(
 				// phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.PreparedSQL.InterpolatedNotPrepared, PluginCheck.Security.DirectDB.UnescapedDBParameter -- table name from internal whitelist; all values are prepared with $wpdb->prepare().
 				'SELECT COUNT(*) FROM ' . self::table( 'requests' )
-				. ' WHERE (customer_id = %d OR (customer_id = 0 AND customer_email = %s)) AND deleted_at IS NULL',
-				$customer_id,
-				$email
+				. ' WHERE customer_id = %d AND deleted_at IS NULL',
+				$customer_id
 			)
+		);
+	}
+
+	/**
+	 * Fetch requests submitted with the given email address, trashed ones included
+	 * (personal data export / erasure).
+	 *
+	 * @return SellAI_Returns_Request[]
+	 */
+	public static function get_by_email( string $email, int $per_page, int $page = 1 ): array {
+		global $wpdb;
+
+		if ( '' === $email ) {
+			return [];
+		}
+
+		$offset = max( 0, $page - 1 ) * $per_page;
+
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, PluginCheck.Security.DirectDB.UnescapedDBParameter -- direct query on a custom plugin table; trusted table name interpolated, all values prepared.
+		$rows = $wpdb->get_results(
+			$wpdb->prepare(
+				// phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.PreparedSQL.InterpolatedNotPrepared, PluginCheck.Security.DirectDB.UnescapedDBParameter -- table name from internal whitelist; all values are prepared with $wpdb->prepare().
+				'SELECT * FROM ' . self::table( 'requests' ) . ' WHERE customer_email = %s ORDER BY id ASC LIMIT %d OFFSET %d',
+				$email,
+				$per_page,
+				$offset
+			),
+			ARRAY_A
+		);
+
+		return array_map(
+			static fn( array $row ) => SellAI_Returns_Request::from_row( $row ),
+			$rows ?: []
 		);
 	}
 
 	// ── Verification tokens ───────────────────────────────────────────────────
 
 	/**
-	 * Create a new 6-digit OTP token for the given email (deletes expired ones first).
+	 * Create a new 6-digit OTP token for the given email and store only its hash.
 	 * Returns the plain-text token string.
 	 */
 	public static function create_verification_token( string $email ): string {
@@ -291,14 +362,14 @@ class SellAI_Returns_Repository {
 		$table = self::table( 'verify_tokens' );
 		$now   = current_time( 'mysql', true );
 
-		// Purge expired tokens for this email.
+		// Purge only rows older than the rate-limit window so count_tokens_last_hour() still sees them.
 		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, PluginCheck.Security.DirectDB.UnescapedDBParameter -- direct query on a custom plugin table; trusted table name interpolated, all values prepared.
 		$wpdb->query(
 			$wpdb->prepare(
 				// phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.PreparedSQL.InterpolatedNotPrepared, PluginCheck.Security.DirectDB.UnescapedDBParameter -- table name from internal whitelist; all values are prepared with $wpdb->prepare().
-				"DELETE FROM {$table} WHERE email = %s AND expires_at < %s",
+				"DELETE FROM {$table} WHERE email = %s AND created_at < %s",
 				$email,
-				$now
+				gmdate( 'Y-m-d H:i:s', time() - HOUR_IN_SECONDS )
 			)
 		);
 
@@ -309,7 +380,7 @@ class SellAI_Returns_Repository {
 			$table,
 			[
 				'email'      => $email,
-				'token'      => $token,
+				'token'      => self::hash_token( $token ),
 				'attempts'   => 0,
 				'expires_at' => gmdate( 'Y-m-d H:i:s', time() + 900 ), // 15 minutes
 				'used_at'    => null,
@@ -326,7 +397,8 @@ class SellAI_Returns_Repository {
 	 *
 	 * Returns true and marks the token as used on success.
 	 * Returns false if token not found, expired, already used, or too many attempts.
-	 * Increments the attempt counter on every call (hit or miss).
+	 * Increments the attempt counter on every call (hit or miss) in a single
+	 * conditional UPDATE, so parallel requests cannot exceed the limit.
 	 */
 	public static function verify_token( string $email, string $token ): bool {
 		global $wpdb;
@@ -351,36 +423,38 @@ class SellAI_Returns_Repository {
 			return false;
 		}
 
-		// Block after 5 failed attempts.
-		if ( (int) $row['attempts'] >= 5 ) {
+		// Claim one attempt; blocked after 5.
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, PluginCheck.Security.DirectDB.UnescapedDBParameter -- direct query on a custom plugin table; trusted table name interpolated, all values prepared.
+		$claimed = $wpdb->query(
+			$wpdb->prepare(
+				// phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.PreparedSQL.InterpolatedNotPrepared, PluginCheck.Security.DirectDB.UnescapedDBParameter -- table name from internal whitelist; all values are prepared with $wpdb->prepare().
+				"UPDATE {$table} SET attempts = attempts + 1 WHERE id = %d AND attempts < %d",
+				(int) $row['id'],
+				5
+			)
+		);
+
+		if ( 1 !== $claimed ) {
 			return false;
 		}
 
-		// Increment attempts.
-		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, PluginCheck.Security.DirectDB.UnescapedDBParameter -- direct query on a custom plugin table; trusted table name interpolated, all values prepared.
-		$wpdb->update(
-			$table,
-			[ 'attempts' => (int) $row['attempts'] + 1 ],
-			[ 'id' => (int) $row['id'] ],
-			[ '%d' ],
-			[ '%d' ]
-		);
-
-		if ( $row['token'] !== $token ) {
+		// Rows created before hashing hold a plain code and never match.
+		if ( ! hash_equals( (string) $row['token'], self::hash_token( $token ) ) ) {
 			return false;
 		}
 
-		// Mark as used.
+		// Mark as used; only one parallel request can win.
 		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, PluginCheck.Security.DirectDB.UnescapedDBParameter -- direct query on a custom plugin table; trusted table name interpolated, all values prepared.
-		$wpdb->update(
-			$table,
-			[ 'used_at' => $now ],
-			[ 'id' => (int) $row['id'] ],
-			[ '%s' ],
-			[ '%d' ]
+		$used = $wpdb->query(
+			$wpdb->prepare(
+				// phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.PreparedSQL.InterpolatedNotPrepared, PluginCheck.Security.DirectDB.UnescapedDBParameter -- table name from internal whitelist; all values are prepared with $wpdb->prepare().
+				"UPDATE {$table} SET used_at = %s WHERE id = %d AND used_at IS NULL",
+				$now,
+				(int) $row['id']
+			)
 		);
 
-		return true;
+		return 1 === $used;
 	}
 
 	/**
@@ -398,6 +472,28 @@ class SellAI_Returns_Repository {
 				// phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.PreparedSQL.InterpolatedNotPrepared, PluginCheck.Security.DirectDB.UnescapedDBParameter -- table name from internal whitelist; all values are prepared with $wpdb->prepare().
 				"SELECT COUNT(*) FROM {$table} WHERE email = %s AND created_at >= %s",
 				$email,
+				$cutoff
+			)
+		);
+	}
+
+	/**
+	 * Delete verification codes older than 24 hours (daily cleanup cron).
+	 * Codes expire after 15 minutes, so every such row is expired or used.
+	 *
+	 * @return int Number of deleted rows.
+	 */
+	public static function purge_verification_tokens(): int {
+		global $wpdb;
+
+		$table  = self::table( 'verify_tokens' );
+		$cutoff = gmdate( 'Y-m-d H:i:s', time() - DAY_IN_SECONDS );
+
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, PluginCheck.Security.DirectDB.UnescapedDBParameter -- direct query on a custom plugin table; trusted table name interpolated, all values prepared.
+		return (int) $wpdb->query(
+			$wpdb->prepare(
+				// phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.PreparedSQL.InterpolatedNotPrepared, PluginCheck.Security.DirectDB.UnescapedDBParameter -- table name from internal whitelist; all values are prepared with $wpdb->prepare().
+				"DELETE FROM {$table} WHERE created_at < %s",
 				$cutoff
 			)
 		);
@@ -538,14 +634,77 @@ class SellAI_Returns_Repository {
 		) ?: [];
 	}
 
+	/**
+	 * @return array<string, mixed>|null
+	 */
+	public static function get_attachment( int $attachment_id ): ?array {
+		global $wpdb;
+
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, PluginCheck.Security.DirectDB.UnescapedDBParameter -- direct query on a custom plugin table; trusted table name interpolated, all values prepared.
+		$row = $wpdb->get_row(
+			$wpdb->prepare(
+				// phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.PreparedSQL.InterpolatedNotPrepared, PluginCheck.Security.DirectDB.UnescapedDBParameter -- table name from internal whitelist; all values are prepared with $wpdb->prepare().
+				'SELECT * FROM ' . self::table( 'attachments' ) . ' WHERE id = %d LIMIT 1',
+				$attachment_id
+			),
+			ARRAY_A
+		);
+
+		return $row ?: null;
+	}
+
+	/**
+	 * Attachments stored by versions before private storage (they still have a public file_url).
+	 *
+	 * @return array<int, array<string, mixed>>
+	 */
+	public static function get_legacy_attachments( int $limit ): array {
+		global $wpdb;
+
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, PluginCheck.Security.DirectDB.UnescapedDBParameter -- direct query on a custom plugin table; trusted table name interpolated, all values prepared.
+		return $wpdb->get_results(
+			$wpdb->prepare(
+				// phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.PreparedSQL.InterpolatedNotPrepared, PluginCheck.Security.DirectDB.UnescapedDBParameter -- table name from internal whitelist; all values are prepared with $wpdb->prepare().
+				'SELECT * FROM ' . self::table( 'attachments' ) . " WHERE file_url <> '' ORDER BY id ASC LIMIT %d",
+				$limit
+			),
+			ARRAY_A
+		) ?: [];
+	}
+
+	/**
+	 * Point an attachment row at its new private location and drop the public URL.
+	 */
+	public static function update_attachment_path( int $attachment_id, string $file_path ): bool {
+		global $wpdb;
+
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, PluginCheck.Security.DirectDB.UnescapedDBParameter -- direct query on a custom plugin table; trusted table name interpolated, all values prepared.
+		return $wpdb->update(
+			self::table( 'attachments' ),
+			[ 'file_path' => $file_path, 'file_url' => '' ],
+			[ 'id' => $attachment_id ],
+			[ '%s', '%s' ],
+			[ '%d' ]
+		) !== false;
+	}
+
 	public static function delete_attachment( int $attachment_id ): bool {
 		global $wpdb;
+
+		$attachment = self::get_attachment( $attachment_id );
+		if ( $attachment ) {
+			SellAI_Returns_Attachments::delete_file( (string) $attachment['file_path'] );
+		}
 
 		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, PluginCheck.Security.DirectDB.UnescapedDBParameter -- direct query on a custom plugin table; trusted table name interpolated, all values prepared.
 		return $wpdb->delete( self::table( 'attachments' ), [ 'id' => $attachment_id ], [ '%d' ] ) !== false;
 	}
 
 	// ── Private helpers ───────────────────────────────────────────────────────
+
+	private static function hash_token( string $token ): string {
+		return hash_hmac( 'sha256', $token, wp_salt() );
+	}
 
 	private static function table( string $name ): string {
 		global $wpdb;

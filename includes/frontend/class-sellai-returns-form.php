@@ -136,6 +136,21 @@ class SellAI_Returns_Form {
 				'reasonNotAsDescribed' => __( 'Niezgodność z opisem', 'sell-ai-returns' ),
 				'reasonMindChange'     => __( 'Zmiana decyzji (odstąpienie)', 'sell-ai-returns' ),
 				'reasonOther'          => __( 'Inne', 'sell-ai-returns' ),
+
+				'withdrawalBlockedVirtual'      => __( 'To zamówienie zawiera produkty cyfrowe lub wirtualne — prawo odstąpienia od umowy nie przysługuje (art. 38 pkt 13 ustawy o prawach konsumenta).', 'sell-ai-returns' ),
+				'withdrawalBlockedPersonalized' => __( 'To zamówienie zawiera produkty wytworzone na indywidualne zamówienie lub spersonalizowane — prawo odstąpienia od umowy nie przysługuje (art. 38 pkt 3 ustawy o prawach konsumenta).', 'sell-ai-returns' ),
+				'codeResent'                    => __( 'Kod wysłany ponownie.', 'sell-ai-returns' ),
+				'withdrawalAvailable'           => __( 'Dostępne odstąpienie (14 dni)', 'sell-ai-returns' ),
+				'order'                         => __( 'Zamówienie', 'sell-ai-returns' ),
+				/* translators: abbreviation of "pieces", shown after a quantity */
+				'pcs'                           => __( 'szt.', 'sell-ai-returns' ),
+				'removeFile'                    => __( 'Usuń plik', 'sell-ai-returns' ),
+				'summaryEmail'                  => __( 'E-mail', 'sell-ai-returns' ),
+				'summaryProducts'               => __( 'Produkty', 'sell-ai-returns' ),
+				'summaryDescription'            => __( 'Opis', 'sell-ai-returns' ),
+				'summaryPhotos'                 => __( 'Zdjęcia', 'sell-ai-returns' ),
+				/* translators: %d: number of attached files */
+				'filesCount'                    => __( '%d plik(i)', 'sell-ai-returns' ),
 			],
 			'currencySymbol'   => html_entity_decode( get_woocommerce_currency_symbol(), ENT_QUOTES, 'UTF-8' ),
 			'currencyPos'      => get_option( 'woocommerce_currency_pos', 'right' ),
@@ -156,7 +171,7 @@ class SellAI_Returns_Form {
 			self::AJAX_VERIFY_CODE => self::handle_verify_code(),
 			self::AJAX_SUBMIT      => self::handle_submit(),
 			self::AJAX_WC_SESSION  => self::handle_wc_session(),
-			default                => wp_send_json_error( [ 'message' => 'Unknown action.' ], 400 ),
+			default                => wp_send_json_error( [ 'message' => __( 'Nieznana akcja.', 'sell-ai-returns' ) ], 400 ),
 		};
 	}
 
@@ -173,8 +188,8 @@ class SellAI_Returns_Form {
 			wp_send_json_error( [ 'message' => $err, 'field' => 'email' ], 422 );
 		}
 
-		// Rate limit: max 5 tokens per hour.
-		if ( SellAI_Returns_Repository::count_tokens_last_hour( $email ) >= 5 ) {
+		// Rate limit: max 20 code requests per hour per IP, max 5 codes per hour per email.
+		if ( self::ip_rate_limited() || SellAI_Returns_Repository::count_tokens_last_hour( $email ) >= 5 ) {
 			wp_send_json_error(
 				[ 'message' => __( 'Zbyt wiele prób. Odczekaj godzinę i spróbuj ponownie.', 'sell-ai-returns' ) ],
 				429
@@ -283,15 +298,20 @@ class SellAI_Returns_Form {
 			);
 		}
 
-		$email  = $order->get_billing_email();
-		$orders = self::get_orders_for_email( $email );
+		// Only orders placed from this account. Billing emails are never verified by
+		// WooCommerce, so they must not be used to pull in other customers' orders;
+		// guest orders go through the email-code flow instead.
+		$customer_id = get_current_user_id();
+		$email       = $order->get_billing_email();
+		$orders      = self::get_orders_for_customer( $customer_id );
 
 		$session_token = wp_generate_password( 40, false );
 		set_transient(
 			'sellai_returns_session_' . $session_token,
 			[
-				'email'     => $email,
-				'order_ids' => array_column( $orders, 'id' ),
+				'email'       => $email,
+				'customer_id' => $customer_id,
+				'order_ids'   => array_column( $orders, 'id' ),
 			],
 			1800
 		);
@@ -330,28 +350,30 @@ class SellAI_Returns_Form {
 			wp_send_json_error( [ 'message' => reset( $errors ), 'errors' => $errors ], 422 );
 		}
 
-		// Validate + decode products.
-		$products = json_decode( $data['products_json'], true );
-		if ( ! is_array( $products ) || empty( $products ) ) {
-			wp_send_json_error( [ 'message' => __( 'Wybierz co najmniej jeden produkt.', 'sell-ai-returns' ) ], 422 );
-		}
-
-		// Verify products belong to the selected order.
+		// Load the selected order (already checked against the session's order IDs).
 		$order = wc_get_order( $data['order_id'] );
 		if ( ! $order ) {
 			wp_send_json_error( [ 'message' => __( 'Zamówienie nie zostało znalezione.', 'sell-ai-returns' ) ], 422 );
 		}
 
-		// Verify order email matches verified email.
-		if ( strtolower( $order->get_billing_email() ) !== strtolower( $verified_email ) ) {
+		// Verify ownership: account sessions by customer ID, email-code sessions by billing email.
+		$session_customer_id = (int) ( $session['customer_id'] ?? 0 );
+		if ( $session_customer_id > 0 ) {
+			if ( $session_customer_id !== get_current_user_id() || (int) $order->get_customer_id() !== $session_customer_id ) {
+				wp_send_json_error( [ 'message' => __( 'To zamówienie nie należy do Twojego konta.', 'sell-ai-returns' ) ], 403 );
+			}
+		} elseif ( strtolower( $order->get_billing_email() ) !== strtolower( $verified_email ) ) {
 			wp_send_json_error( [ 'message' => __( 'To zamówienie nie należy do podanego adresu e-mail.', 'sell-ai-returns' ) ], 422 );
 		}
 
-		// Collect per-product reasons (already validated in validate_submission()).
-		$reasons = array_map(
-			static fn( $p ) => is_array( $p ) ? (string) ( $p['reason'] ?? '' ) : '',
-			$products
-		);
+		// Rebuild the product list from the order — the client only chooses
+		// item_id, quantity and reason (reasons checked in validate_submission()).
+		$products = self::build_products( $order, (array) json_decode( $data['products_json'], true ) );
+		if ( empty( $products ) ) {
+			wp_send_json_error( [ 'message' => __( 'Wybrano produkt spoza tego zamówienia.', 'sell-ai-returns' ) ], 422 );
+		}
+
+		$reasons = array_column( $products, 'reason' );
 
 		// Block withdrawal (art. 38 UPC) when a "mind_change" (odstąpienie) reason is
 		// used on an order that contains products exempt from the right of withdrawal.
@@ -438,10 +460,48 @@ class SellAI_Returns_Form {
 	// ── WooCommerce helpers ───────────────────────────────────────────────────
 
 	/**
-	 * Fetch WC orders for an email, formatted for the wizard JSON response.
+	 * Build the stored products list from the order's own line items.
 	 *
+	 * From the client only item_id, qty_selected and reason are used; everything
+	 * else is read from the order. Returns [] if any item_id is not a line item
+	 * of this order (or is repeated).
+	 *
+	 * @param  array<int, mixed> $selected  Decoded products_json from the wizard.
 	 * @return array<int, array<string, mixed>>
 	 */
+	private static function build_products( \WC_Order $order, array $selected ): array {
+		$line_items = $order->get_items();
+		$products   = [];
+
+		foreach ( $selected as $entry ) {
+			$item_id = is_array( $entry ) ? absint( $entry['item_id'] ?? 0 ) : 0;
+
+			if ( ! isset( $line_items[ $item_id ] ) || isset( $products[ $item_id ] ) ) {
+				return [];
+			}
+
+			$line = self::format_order_item( $order, $line_items[ $item_id ], $item_id );
+			$qty  = (int) ( $entry['qty_selected'] ?? $line['qty'] );
+
+			// Same keys (and order) the wizard has always stored — read by the admin
+			// view, My Account and the Pro add-on via Request::get_products().
+			$products[ $item_id ] = [
+				'item_id'      => $line['item_id'],
+				'product_id'   => $line['product_id'],
+				'variation_id' => $line['variation_id'],
+				'name'         => $line['name'],
+				'sku'          => $line['sku'],
+				'image'        => $line['image'],
+				'reason'       => (string) ( $entry['reason'] ?? '' ),
+				'qty_ordered'  => $line['qty'],
+				'qty_selected' => max( 1, min( $qty, $line['qty'] ) ),
+				'price'        => $line['price'],
+			];
+		}
+
+		return array_values( $products );
+	}
+
 	/**
 	 * Returns the reason withdrawal is blocked for an order, or '' if allowed.
 	 * Possible return values: 'virtual', 'personalized', ''
@@ -481,15 +541,41 @@ class SellAI_Returns_Form {
 		return '';
 	}
 
+	/**
+	 * Fetch WC orders for an email, formatted for the wizard JSON response.
+	 *
+	 * @return array<int, array<string, mixed>>
+	 */
 	private static function get_orders_for_email( string $email ): array {
-		$wc_orders = wc_get_orders( [
-			'billing_email' => $email,
+		return self::get_eligible_orders( [ 'billing_email' => $email ] );
+	}
+
+	/**
+	 * Fetch WC orders placed from a WP user account, formatted like get_orders_for_email().
+	 *
+	 * @return array<int, array<string, mixed>>
+	 */
+	private static function get_orders_for_customer( int $customer_id ): array {
+		if ( $customer_id <= 0 ) {
+			return [];
+		}
+		return self::get_eligible_orders( [ 'customer_id' => $customer_id ] );
+	}
+
+	/**
+	 * Query eligible orders (status, last 2 years) matching $filter and format them.
+	 *
+	 * @param  array<string, mixed> $filter  Extra wc_get_orders() args, e.g. billing_email or customer_id.
+	 * @return array<int, array<string, mixed>>
+	 */
+	private static function get_eligible_orders( array $filter ): array {
+		$wc_orders = wc_get_orders( array_merge( $filter, [
 			'status'        => apply_filters( 'sellai_returns_eligible_order_statuses', [ 'wc-completed', 'wc-processing' ] ),
 			'limit'         => self::MAX_ORDERS,
 			'orderby'       => 'date',
 			'order'         => 'DESC',
 			'date_after'    => gmdate( 'Y-m-d', strtotime( '-2 years' ) ),
-		] );
+		] ) );
 
 		$result = [];
 
@@ -518,22 +604,8 @@ class SellAI_Returns_Form {
 				'products'                 => [],
 			];
 
-			/** @var \WC_Order_Item_Product $item */
 			foreach ( $wc_order->get_items() as $item_id => $item ) {
-				$product  = $item->get_product();
-				$image_id = $product ? $product->get_image_id() : 0;
-				$image    = $image_id ? wp_get_attachment_image_url( $image_id, 'thumbnail' ) : '';
-
-				$order_data['products'][] = [
-					'item_id'      => (int) $item_id,
-					'product_id'   => (int) $item->get_product_id(),
-					'variation_id' => (int) $item->get_variation_id(),
-					'name'         => $item->get_name(),
-					'qty'          => (int) $item->get_quantity(),
-					'price'        => (float) $wc_order->get_item_subtotal( $item, true, true ),
-					'sku'          => $product ? $product->get_sku() : '',
-					'image'        => $image ?: '',
-				];
+				$order_data['products'][] = self::format_order_item( $wc_order, $item, (int) $item_id );
 			}
 
 			$result[] = $order_data;
@@ -542,16 +614,35 @@ class SellAI_Returns_Form {
 		return $result;
 	}
 
+	/**
+	 * Product data for one order line item, as sent to the wizard.
+	 *
+	 * @param  \WC_Order_Item_Product $item
+	 * @return array<string, mixed>
+	 */
+	private static function format_order_item( \WC_Order $order, $item, int $item_id ): array {
+		$product  = $item->get_product();
+		$image_id = $product ? $product->get_image_id() : 0;
+		$image    = $image_id ? wp_get_attachment_image_url( $image_id, 'thumbnail' ) : '';
+
+		return [
+			'item_id'      => $item_id,
+			'product_id'   => (int) $item->get_product_id(),
+			'variation_id' => (int) $item->get_variation_id(),
+			'name'         => $item->get_name(),
+			'qty'          => (int) $item->get_quantity(),
+			'price'        => (float) $order->get_item_subtotal( $item, true, true ),
+			'sku'          => $product ? $product->get_sku() : '',
+			'image'        => $image ?: '',
+		];
+	}
+
 	// ── File upload helper ────────────────────────────────────────────────────
 
 	/**
 	 * @param array<string, mixed> $files  $_FILES['attachments']
 	 */
 	private static function process_attachments( int $request_id, array $files ): void {
-		if ( ! function_exists( 'wp_handle_upload' ) ) {
-			require_once ABSPATH . 'wp-admin/includes/file.php';
-		}
-
 		$count = min( (int) count( $files['name'] ), SellAI_Returns_Form_Validator::MAX_ATTACHMENTS );
 
 		for ( $i = 0; $i < $count; $i++ ) {
@@ -567,19 +658,42 @@ class SellAI_Returns_Form {
 				'size'     => $files['size'][ $i ],
 			];
 
-			$result = wp_handle_upload( $single, [ 'test_form' => false ] );
+			// Private directory + random stored name; the original name is kept for display only.
+			$result = SellAI_Returns_Attachments::store_upload( $single );
 
-			if ( isset( $result['url'], $result['file'] ) ) {
+			if ( $result ) {
 				SellAI_Returns_Repository::insert_attachment( $request_id, [
-					'file_name'   => basename( $result['file'] ),
+					'file_name'   => sanitize_file_name( (string) $files['name'][ $i ] ),
 					'file_path'   => $result['file'],
-					'file_url'    => $result['url'],
+					'file_url'    => '', // No public URL — served via SellAI_Returns_Attachments::url().
 					'file_size'   => (int) $files['size'][ $i ],
-					'file_type'   => $result['type'] ?? $files['type'][ $i ],
+					'file_type'   => $result['type'],
 					'uploaded_by' => 0,
 				] );
 			}
 		}
+	}
+
+	// ── Rate-limit helper ─────────────────────────────────────────────────────
+
+	/**
+	 * Count a code request from the client IP; true once it exceeds 20 per hour.
+	 * Uses REMOTE_ADDR only — forwarded headers are client-controlled.
+	 */
+	private static function ip_rate_limited(): bool {
+		$ip = sanitize_text_field( wp_unslash( $_SERVER['REMOTE_ADDR'] ?? '' ) );
+		if ( '' === $ip ) {
+			return false;
+		}
+
+		$key   = 'sellai_returns_ip_' . wp_hash( $ip );
+		$count = (int) get_transient( $key );
+		if ( $count >= 20 ) {
+			return true;
+		}
+
+		set_transient( $key, $count + 1, HOUR_IN_SECONDS );
+		return false;
 	}
 
 	// ── Nonce helper ──────────────────────────────────────────────────────────
