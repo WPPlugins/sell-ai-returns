@@ -22,6 +22,8 @@ class SellAI_Returns_Form_Validator {
 	const MAX_FILE_SIZE      = 5 * 1024 * 1024; // 5 MB
 	const MAX_DESCRIPTION    = 10000;
 	const MIN_DESCRIPTION    = 10;
+	const MAX_NAME           = 200;
+	const MAX_NOTES          = 2000;
 	const ALLOWED_EXTENSIONS = [ 'jpg', 'jpeg', 'png', 'webp', 'gif', 'pdf' ];
 
 	/** Valid per-product reason slugs from the wizard step 2. */
@@ -91,17 +93,14 @@ class SellAI_Returns_Form_Validator {
 	 * Validate sanitised submission data.
 	 *
 	 * @param  array<string, mixed>       $data     Output of sanitize_submission().
-	 * @param  array<int, int>|null       $valid_order_ids  Order IDs verified for this session (null = skip check).
 	 * @return array<string, string>                field => first error message (empty = valid).
 	 */
-	public static function validate_submission( array $data, ?array $valid_order_ids = null ): array {
+	public static function validate_submission( array $data ): array {
 		$errors = [];
 
-		// order_id
+		// order_id (membership in the verified session is checked by load_session_order()).
 		if ( $data['order_id'] <= 0 ) {
 			$errors['order_id'] = __( 'Wybierz zamówienie.', 'sell-ai-returns' );
-		} elseif ( $valid_order_ids !== null && ! in_array( $data['order_id'], $valid_order_ids, true ) ) {
-			$errors['order_id'] = __( 'Nieprawidłowe zamówienie dla tej sesji weryfikacji.', 'sell-ai-returns' );
 		}
 
 		// products_json — each selected product must carry a valid reason. Item IDs and
@@ -136,6 +135,122 @@ class SellAI_Returns_Form_Validator {
 		}
 
 		return $errors;
+	}
+
+	// ── Withdrawal statement ─────────────────────────────────────────────────
+
+	/**
+	 * Sanitise raw $_POST values for the withdrawal statement.
+	 *
+	 * @param  array<string, mixed> $post  Raw $_POST.
+	 * @return array<string, mixed>
+	 */
+	/**
+	 * Plain text for the stored statement: tags and control characters removed,
+	 * but otherwise exactly what the customer typed and saw in the preview
+	 * (sanitize_text_field() would turn "<" into "&lt;" and drop "%xx").
+	 * Always escaped on output.
+	 */
+	public static function plain_text( string $value, bool $multiline ): string {
+		$value = wp_strip_all_tags( $value );
+		$value = $multiline
+			? (string) preg_replace( '/[^\P{C}\n]+/u', '', str_replace( [ "\r\n", "\r" ], "\n", $value ) )
+			: (string) preg_replace( '/\p{C}+/u', ' ', $value );
+		return trim( $value );
+	}
+
+	public static function sanitize_withdrawal( array $post ): array {
+		return [
+			'session_token' => sanitize_text_field( wp_unslash( $post['session_token'] ?? '' ) ),
+			'order_id'      => (int) ( $post['order_id'] ?? 0 ),
+			'items_json'    => sanitize_textarea_field( wp_unslash( $post['items_json'] ?? '' ) ),
+			'name'          => self::plain_text( (string) wp_unslash( $post['name'] ?? '' ), false ),
+			'email'         => sanitize_email( wp_unslash( $post['email'] ?? '' ) ),
+			'notes'         => self::plain_text( (string) wp_unslash( $post['notes'] ?? '' ), true ),
+		];
+	}
+
+	/**
+	 * Validate the statement fields. Items are checked against the order in
+	 * validate_withdrawal_items().
+	 *
+	 * @param  array<string, mixed> $data  Output of sanitize_withdrawal().
+	 * @return array<string, string>       field => first error message (empty = valid).
+	 */
+	public static function validate_withdrawal( array $data ): array {
+		$errors = [];
+
+		$items = json_decode( $data['items_json'], true );
+		if ( ! is_array( $items ) || empty( $items ) ) {
+			$errors['items_json'] = __( 'Wybierz co najmniej jeden produkt.', 'sell-ai-returns' );
+		}
+
+		if ( $data['name'] === '' ) {
+			$errors['name'] = __( 'Podaj imię i nazwisko.', 'sell-ai-returns' );
+		} elseif ( mb_strlen( $data['name'] ) > self::MAX_NAME ) {
+			$errors['name'] = sprintf(
+				/* translators: %d: maks. liczba znaków */
+				__( 'Imię i nazwisko jest zbyt długie (maks. %d znaków).', 'sell-ai-returns' ),
+				self::MAX_NAME
+			);
+		}
+
+		$email_err = self::validate_email( $data['email'] );
+		if ( $email_err ) {
+			$errors['email'] = $email_err;
+		}
+
+		if ( mb_strlen( $data['notes'] ) > self::MAX_NOTES ) {
+			$errors['notes'] = sprintf(
+				/* translators: %d: maks. liczba znaków */
+				__( 'Uwagi są zbyt długie (maks. %d znaków).', 'sell-ai-returns' ),
+				self::MAX_NOTES
+			);
+		}
+
+		return $errors;
+	}
+
+	/**
+	 * Check the items chosen on the statement against what the order still allows.
+	 *
+	 * @param  array<int, mixed> $selected      Decoded items_json: [ { item_id, qty }, … ].
+	 * @param  array<int, int>   $withdrawable  SellAI_Returns_Withdrawal::withdrawable_items().
+	 * @return array<int, int>|null             item_id => quantity, or null if any entry is invalid.
+	 */
+	public static function validate_withdrawal_items( array $selected, array $withdrawable ): ?array {
+		$items = [];
+
+		foreach ( $selected as $entry ) {
+			$item_id = is_array( $entry ) ? ( $entry['item_id'] ?? null ) : null;
+			$qty     = is_array( $entry ) ? ( $entry['qty'] ?? null ) : null;
+
+			if ( ! is_int( $item_id ) || ! is_int( $qty ) || isset( $items[ $item_id ] )
+				|| $qty < 1 || $qty > ( $withdrawable[ $item_id ] ?? 0 ) ) {
+				return null;
+			}
+
+			$items[ $item_id ] = $qty;
+		}
+
+		return $items !== [] ? $items : null;
+	}
+
+	// ── Order identification ─────────────────────────────────────────────────
+
+	/** Case-insensitive, timing-safe email comparison; an empty address never matches. */
+	public static function emails_match( string $expected, string $given ): bool {
+		return $expected !== '' && hash_equals( strtolower( $expected ), strtolower( $given ) );
+	}
+
+	/** Timing-safe WooCommerce order key comparison; an empty key never matches. */
+	public static function order_key_matches( string $expected, string $given ): bool {
+		return $expected !== '' && hash_equals( $expected, $given );
+	}
+
+	/** WooCommerce order keys ("wc_order_…") only contain letters, digits and underscores. */
+	public static function sanitize_order_key( string $key ): string {
+		return (string) preg_replace( '/[^A-Za-z0-9_]/', '', $key );
 	}
 
 	// ── File validation ───────────────────────────────────────────────────────

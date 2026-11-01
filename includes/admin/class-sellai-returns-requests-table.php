@@ -106,9 +106,12 @@ class SellAI_Returns_Requests_Table extends WP_List_Table {
 		$per_page = 20;
 
 		// phpcs:disable WordPress.Security.NonceVerification
+		$type = sanitize_key( wp_unslash( $_REQUEST['request_type'] ?? '' ) );
 		$args = [
 			'status'       => sanitize_key( wp_unslash( $_REQUEST['status'] ?? '' ) ),
-			'request_type' => sanitize_key( wp_unslash( $_REQUEST['request_type'] ?? '' ) ),
+			// "withdrawal" filters by legal basis; the other options by request type.
+			'request_type' => $type === SellAI_Returns_Request::BASIS_WITHDRAWAL ? '' : $type,
+			'legal_basis'  => $type === SellAI_Returns_Request::BASIS_WITHDRAWAL ? $type : '',
 			'search'       => sanitize_text_field( wp_unslash( $_REQUEST['s'] ?? '' ) ),
 			'orderby'      => sanitize_key( wp_unslash( $_REQUEST['orderby'] ?? 'created_at' ) ),
 			'order'        => strtoupper( sanitize_key( wp_unslash( $_REQUEST['order'] ?? 'DESC' ) ) ),
@@ -232,7 +235,11 @@ class SellAI_Returns_Requests_Table extends WP_List_Table {
 		);
 
 		if ( $item->is_overdue() ) {
-			return '<span style="color:#c0392b;font-weight:600;">' . $date . ' &#9888;</span>';
+			$date = '<span style="color:#c0392b;font-weight:600;">' . $date . ' &#9888;</span>';
+		}
+
+		if ( $item->legal_basis === SellAI_Returns_Request::BASIS_WITHDRAWAL ) {
+			$date .= '<br><small style="color:#666;">' . esc_html__( 'zwrot płatności', 'sell-ai-returns' ) . '</small>';
 		}
 
 		return $date;
@@ -273,6 +280,7 @@ class SellAI_Returns_Requests_Table extends WP_List_Table {
 
 		$type_labels = [
 			''                                     => __( 'Wszystkie typy', 'sell-ai-returns' ),
+			SellAI_Returns_Request::BASIS_WITHDRAWAL => __( 'Odstąpienia od umowy', 'sell-ai-returns' ),
 			SellAI_Returns_Request::TYPE_RETURN    => __( 'Zwroty', 'sell-ai-returns' ),
 			SellAI_Returns_Request::TYPE_COMPLAINT => __( 'Reklamacje', 'sell-ai-returns' ),
 		];

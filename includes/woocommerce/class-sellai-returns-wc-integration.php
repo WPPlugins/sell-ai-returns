@@ -303,9 +303,10 @@ class SellAI_Returns_WC_Integration {
 				</h2>
 				<?php echo wp_kses_post( self::type_badge( $request ) ); ?>
 				<?php echo wp_kses_post( self::status_badge( $request ) ); ?>
+				<?php $is_withdrawal = $request->legal_basis === SellAI_Returns_Request::BASIS_WITHDRAWAL; ?>
 				<?php if ( $request->is_overdue() ) : ?>
 					<span style="color:#c0392b;font-weight:600;font-size:.85em;">
-						&#9888; <?php esc_html_e( 'Termin minął', 'sell-ai-returns' ); ?>
+						&#9888; <?php echo $is_withdrawal ? esc_html__( 'Termin zwrotu płatności minął', 'sell-ai-returns' ) : esc_html__( 'Termin minął', 'sell-ai-returns' ); ?>
 					</span>
 				<?php endif; ?>
 			</div>
@@ -339,7 +340,7 @@ class SellAI_Returns_WC_Integration {
 					<?php if ( $request->deadline_at ) : ?>
 					<tr>
 						<th style="white-space:nowrap;padding:10px 14px 10px 0;color:#777;font-weight:600;font-size:.85em;">
-							<?php esc_html_e( 'Termin odpowiedzi', 'sell-ai-returns' ); ?>
+							<?php echo $is_withdrawal ? esc_html__( 'Zwrot płatności do', 'sell-ai-returns' ) : esc_html__( 'Termin odpowiedzi', 'sell-ai-returns' ); ?>
 						</th>
 						<td style="padding:10px 0;">
 							<?php
@@ -359,7 +360,7 @@ class SellAI_Returns_WC_Integration {
 			<?php /* ── Description ── */ ?>
 			<?php if ( $request->description ) : ?>
 			<div style="margin-bottom:1.5em;">
-				<h3 style="font-size:1em;margin-bottom:.5em;"><?php esc_html_e( 'Opis zgłoszenia', 'sell-ai-returns' ); ?></h3>
+				<h3 style="font-size:1em;margin-bottom:.5em;"><?php echo $is_withdrawal ? esc_html__( 'Treść oświadczenia', 'sell-ai-returns' ) : esc_html__( 'Opis zgłoszenia', 'sell-ai-returns' ); ?></h3>
 				<div class="sellai-returns-description" style="background:#f9f9f9;border:1px solid #e0e0e0;border-radius:4px;padding:14px 16px;font-size:.9em;line-height:1.7;">
 					<?php echo esc_html( $request->description ); ?>
 				</div>
@@ -504,53 +505,84 @@ class SellAI_Returns_WC_Integration {
 	 * @return array<string, array{url: string, name: string}>
 	 */
 	public static function add_orders_list_action( array $actions, WC_Order $order ): array {
-		if ( ! self::should_show( $order ) ) {
-			return $actions;
+		$button = self::account_button( $order );
+		if ( $button ) {
+			$actions['sellai_return'] = $button;
 		}
-
-		$actions['sellai_return'] = [
-			'url'  => self::get_form_url( $order->get_id() ),
-			'name' => __( 'Zwrot / Reklamacja', 'sell-ai-returns' ),
-		];
 
 		return $actions;
 	}
 
 	/**
-	 * Renders a button below the order table on the single-order view.
+	 * Renders the button (and any filed withdrawal) below the order table on the
+	 * single-order view. The checkout thank-you page has its own withdrawal box.
 	 */
 	public static function add_order_detail_button( WC_Order $order ): void {
-		if ( ! self::should_show( $order ) ) {
+		if ( is_wc_endpoint_url( 'order-received' ) ) {
 			return;
 		}
 
-		$url = self::get_form_url( $order->get_id() );
+		$filed  = SellAI_Returns_Withdrawal::is_enabled() ? SellAI_Returns_Withdrawal::get_withdrawals( $order->get_id() ) : [];
+		$button = self::account_button( $order );
+		if ( $button && ! SellAI_Returns_Withdrawal::is_enabled() ) {
+			$button['name'] = __( 'Złóż zwrot lub reklamację', 'sell-ai-returns' );
+		}
+
+		if ( ! $filed && ! $button ) {
+			return;
+		}
 		?>
 		<div style="margin-top:20px;">
-			<a href="<?php echo esc_url( $url ); ?>" class="button wc-forward">
-				<?php esc_html_e( 'Złóż zwrot lub reklamację', 'sell-ai-returns' ); ?>
-			</a>
+			<?php foreach ( $filed as $request ) : ?>
+				<p>
+					<?php
+					printf(
+						/* translators: 1: date and time, 2: request number, 3: request status */
+						esc_html__( 'Oświadczenie o odstąpieniu od umowy złożone %1$s (zgłoszenie %2$s, status: %3$s).', 'sell-ai-returns' ),
+						esc_html( $request->created_at->setTimezone( wp_timezone() )->format( 'd.m.Y H:i' ) ),
+						esc_html( $request->get_formatted_number() ),
+						esc_html( $request->get_status_label() )
+					);
+					?>
+				</p>
+			<?php endforeach; ?>
+			<?php if ( $button ) : ?>
+				<a href="<?php echo esc_url( $button['url'] ); ?>" class="button wc-forward"><?php echo esc_html( $button['name'] ); ?></a>
+			<?php endif; ?>
 		</div>
 		<?php
 	}
 
 	// ── Private helpers ───────────────────────────────────────────────────────
 
-	private static function should_show( WC_Order $order ): bool {
-		if ( $order->get_status() !== 'completed' ) {
-			return false;
+	/**
+	 * The My Account button for an order, or null when none applies.
+	 *
+	 * With the withdrawal module on: while withdrawal is possible the button opens
+	 * the form's choice screen; afterwards completed orders get a complaint-only
+	 * button. Otherwise the original "Zwrot / Reklamacja" button on completed orders.
+	 *
+	 * @return array{url: string, name: string}|null
+	 */
+	private static function account_button( WC_Order $order ): ?array {
+		if ( SellAI_Returns_Withdrawal::is_enabled() && SellAI_Returns_Withdrawal::show_account_buttons() ) {
+			if ( SellAI_Returns_Withdrawal::is_open( $order ) ) {
+				$url  = SellAI_Returns_Withdrawal::form_url( $order );
+				$name = SellAI_Returns_Withdrawal::button_label();
+			} elseif ( $order->get_status() === 'completed' ) {
+				$url  = SellAI_Returns_Withdrawal::form_url( $order, 'complaint' );
+				$name = __( 'Złóż reklamację', 'sell-ai-returns' );
+			} else {
+				return null;
+			}
+		} elseif ( $order->get_status() === 'completed' ) {
+			$url  = SellAI_Returns_Withdrawal::form_url( $order, SellAI_Returns_Withdrawal::is_enabled() ? 'complaint' : '' );
+			$name = __( 'Zwrot / Reklamacja', 'sell-ai-returns' );
+		} else {
+			return null;
 		}
 
-		return (int) SellAI_Returns_Settings::get( 'returns_page_id' ) > 0;
-	}
-
-	private static function get_form_url( int $order_id ): string {
-		$page_id = (int) SellAI_Returns_Settings::get( 'returns_page_id' );
-		if ( $page_id <= 0 ) {
-			return '';
-		}
-
-		return (string) add_query_arg( 'order_id', $order_id, get_permalink( $page_id ) );
+		return $url !== '' ? [ 'url' => $url, 'name' => $name ] : null;
 	}
 
 	private static function detail_url( int $request_id ): string {

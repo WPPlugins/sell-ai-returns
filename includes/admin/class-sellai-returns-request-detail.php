@@ -188,12 +188,23 @@ class SellAI_Returns_Request_Detail {
 				<div class="sellai-returns-detail-main">
 
 					<?php /* ── Request info ── */ ?>
+					<?php $is_withdrawal = $request->legal_basis === SellAI_Returns_Request::BASIS_WITHDRAWAL; ?>
 					<div class="sa-card">
-						<h2><?php esc_html_e( 'Szczegóły zgłoszenia', 'sell-ai-returns' ); ?></h2>
+						<h2><?php echo $is_withdrawal ? esc_html__( 'Oświadczenie o odstąpieniu od umowy', 'sell-ai-returns' ) : esc_html__( 'Szczegóły zgłoszenia', 'sell-ai-returns' ); ?></h2>
+						<?php if ( $is_withdrawal ) : ?>
+							<div class="notice notice-info inline" style="margin:0 0 12px;"><p>
+								<?php esc_html_e( 'Odstąpienie jest skuteczne z chwilą złożenia oświadczenia i nie wymaga akceptacji. Zwróć płatność w terminie poniżej — możesz wstrzymać się ze zwrotem do otrzymania towaru lub dowodu jego odesłania.', 'sell-ai-returns' ); ?>
+							</p></div>
+						<?php endif; ?>
 						<table class="sellai-returns-info-table">
-							<?php self::info_row( __( 'Rodzaj', 'sell-ai-returns' ),        $request->get_type_label() ); ?>
-							<?php self::info_row( __( 'Podstawa prawna', 'sell-ai-returns' ), $request->get_basis_label() ); ?>
-							<?php self::info_row( __( 'Data zgłoszenia', 'sell-ai-returns' ),
+							<?php if ( $is_withdrawal ) : ?>
+								<?php self::info_row( __( 'Rodzaj', 'sell-ai-returns' ), __( 'Odstąpienie od umowy', 'sell-ai-returns' ) ); ?>
+								<?php self::info_row( __( 'Podstawa prawna', 'sell-ai-returns' ), __( 'art. 27 ustawy o prawach konsumenta', 'sell-ai-returns' ) ); ?>
+							<?php else : ?>
+								<?php self::info_row( __( 'Rodzaj', 'sell-ai-returns' ),        $request->get_type_label() ); ?>
+								<?php self::info_row( __( 'Podstawa prawna', 'sell-ai-returns' ), $request->get_basis_label() ); ?>
+							<?php endif; ?>
+							<?php self::info_row( $is_withdrawal ? __( 'Data i godzina złożenia', 'sell-ai-returns' ) : __( 'Data zgłoszenia', 'sell-ai-returns' ),
 								$request->created_at->setTimezone( wp_timezone() )
 									->format( (string) get_option( 'date_format', 'd.m.Y' ) . ' H:i' )
 							); ?>
@@ -202,7 +213,7 @@ class SellAI_Returns_Request_Detail {
 								$dl_str = $request->deadline_at->setTimezone( wp_timezone() )
 									->format( (string) get_option( 'date_format', 'd.m.Y' ) );
 								self::info_row(
-									__( 'Termin odpowiedzi', 'sell-ai-returns' ),
+									$is_withdrawal ? __( 'Zwrot płatności do', 'sell-ai-returns' ) : __( 'Termin odpowiedzi', 'sell-ai-returns' ),
 									$request->is_overdue()
 										? '<span style="color:#c0392b;font-weight:600;">' . esc_html( $dl_str ) . ' &#9888;</span>'
 										: esc_html( $dl_str ),
@@ -223,7 +234,7 @@ class SellAI_Returns_Request_Detail {
 							<p style="margin:0;"><?php echo esc_html( $request->subject ); ?></p>
 						<?php endif; ?>
 
-						<p style="margin:12px 0 4px;font-weight:600;"><?php esc_html_e( 'Opis', 'sell-ai-returns' ); ?></p>
+						<p style="margin:12px 0 4px;font-weight:600;"><?php echo $is_withdrawal ? esc_html__( 'Treść oświadczenia', 'sell-ai-returns' ) : esc_html__( 'Opis', 'sell-ai-returns' ); ?></p>
 						<div class="sellai-returns-description"><?php echo nl2br( esc_html( $request->description ) ); ?></div>
 					</div>
 
@@ -337,6 +348,9 @@ class SellAI_Returns_Request_Detail {
 					<?php if ( ! in_array( $request->status, SellAI_Returns_Request::get_terminal_statuses(), true ) ) : ?>
 					<div class="sa-card">
 						<h2><?php esc_html_e( 'Zmień status', 'sell-ai-returns' ); ?></h2>
+						<?php if ( $is_withdrawal ) : ?>
+							<p class="description" style="margin:0 0 8px;"><?php esc_html_e( 'Typowy przebieg: „W trakcie” po otrzymaniu towaru, „Zamknięte” po zwrocie płatności. „Odrzucone” tylko gdy oświadczenie złożono po terminie albo dotyczy produktu wyłączonego z odstąpienia.', 'sell-ai-returns' ); ?></p>
+						<?php endif; ?>
 						<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>">
 							<input type="hidden" name="action"     value="sellai_returns_update_status">
 							<input type="hidden" name="request_id" value="<?php echo absint( $request->id ); ?>">

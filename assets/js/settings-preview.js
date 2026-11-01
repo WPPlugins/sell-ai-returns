@@ -32,11 +32,9 @@
 			if ( title )  { title.textContent = t; }
 			if ( footer ) { footer.textContent = f; }
 			if ( code )   { code.textContent = c; }
-			[ 'preview-customer-btn', 'preview-merchant-btn' ].forEach( function ( id, i ) {
-				var a = document.getElementById( id );
-				if ( ! a ) { return; }
+			document.querySelectorAll( '[data-preview-type]' ).forEach( function ( a ) {
 				a.href = ajaxUrl + '?action=sellai_returns_email_preview&type=' +
-					( i === 0 ? 'customer' : 'merchant' ) +
+					encodeURIComponent( a.getAttribute( 'data-preview-type' ) ) +
 					'&color=' + encodeURIComponent( c ) +
 					'&title=' + encodeURIComponent( t ) +
 					'&footer=' + encodeURIComponent( f );

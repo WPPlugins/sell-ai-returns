@@ -74,6 +74,7 @@ $sellai_returns_options = [
 	'sellai_returns_do_activation_redirect',
 	'sellai_returns_schema_version',
 	'sellai_returns_flush_rewrite',
+	'sellai_returns_withdrawal_notice_dismissed',
 	// Legacy: written by the monthly limit removed in 1.5.0; may remain on older installs.
 	'sellai_returns_monthly_count',
 	'sellai_returns_monthly_period',

@@ -26,6 +26,7 @@ class SellAI_Returns_Plugin {
 
 		// WooCommerce My Account integration
 		SellAI_Returns_WC_Integration::init();
+		SellAI_Returns_Withdrawal::init();
 
 		// Authenticated attachment downloads (admin-post.php, admin + customers).
 		SellAI_Returns_Attachments::init();

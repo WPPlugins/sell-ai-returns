@@ -72,6 +72,17 @@ class SellAI_Returns_Settings {
 				$current['withdrawal_exempt_categories'] = $raw_cats;
 				$raw_tags = isset( $_POST['withdrawal_exempt_tags'] ) ? array_map( 'absint', (array) wp_unslash( $_POST['withdrawal_exempt_tags'] ) ) : [];
 				$current['withdrawal_exempt_tags'] = $raw_tags;
+
+				$current['withdrawal_enabled']             = ! empty( $_POST['withdrawal_enabled'] ) ? '1' : '0';
+				$current['withdrawal_account_buttons']     = ! empty( $_POST['withdrawal_account_buttons'] ) ? '1' : '0';
+				$current['withdrawal_email_link']          = ! empty( $_POST['withdrawal_email_link'] ) ? '1' : '0';
+				$current['withdrawal_guest_code']          = ! empty( $_POST['withdrawal_guest_code'] ) ? '1' : '0';
+				$current['withdrawal_window_days']         = (string) max(
+					SellAI_Returns_Withdrawal::MIN_WINDOW_DAYS,
+					min( SellAI_Returns_Withdrawal::MAX_WINDOW_DAYS, absint( $_POST['withdrawal_window_days'] ?? SellAI_Returns_Withdrawal::DEFAULT_WINDOW_DAYS ) )
+				);
+				$current['withdrawal_button_label']        = mb_substr( sanitize_text_field( wp_unslash( $_POST['withdrawal_button_label'] ?? '' ) ), 0, 80 );
+				$current['withdrawal_return_instructions'] = sanitize_textarea_field( wp_unslash( $_POST['withdrawal_return_instructions'] ?? '' ) );
 				break;
 
 		}
@@ -103,15 +114,27 @@ class SellAI_Returns_Settings {
 		// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- read-only preview
 		$footer = sanitize_text_field( wp_unslash( $_GET['footer'] ?? '' ) );
 
-		$mock               = new SellAI_Returns_Request();
-		$mock->id           = 42;
-		$mock->order_id     = 1001;
+		$mock                 = new SellAI_Returns_Request();
+		$mock->id             = 42;
+		$mock->order_id       = 1001;
 		$mock->customer_name  = 'Jan Kowalski';
 		$mock->customer_email = 'jan@example.com';
-		$mock->request_type = SellAI_Returns_Request::TYPE_RETURN;
-		$mock->legal_basis  = SellAI_Returns_Request::BASIS_WITHDRAWAL;
-		$mock->description  = __( 'Proszę o przyjęcie zwrotu — zmieniłem zdanie.', 'sell-ai-returns' );
-		$mock->deadline_at  = new DateTimeImmutable( '+14 days', new DateTimeZone( 'UTC' ) );
+		$mock->deadline_at    = new DateTimeImmutable( '+14 days', new DateTimeZone( 'UTC' ) );
+
+		if ( in_array( $type, [ 'withdrawal', 'withdrawal_merchant' ], true ) ) {
+			$products = [
+				[ 'name' => __( 'Kurtka przeciwdeszczowa, rozmiar M', 'sell-ai-returns' ), 'qty_selected' => 1 ],
+				[ 'name' => __( 'Czapka wełniana', 'sell-ai-returns' ), 'qty_selected' => 2 ],
+			];
+			$mock->request_type  = SellAI_Returns_Request::TYPE_RETURN;
+			$mock->legal_basis   = SellAI_Returns_Request::BASIS_WITHDRAWAL;
+			$mock->products_json = (string) wp_json_encode( $products );
+			$mock->description   = SellAI_Returns_Form::withdrawal_statement( $mock->customer_name, $products, '1001', wp_date( 'd.m.Y', strtotime( '-7 days' ) ) );
+		} else {
+			$mock->request_type = SellAI_Returns_Request::TYPE_COMPLAINT;
+			$mock->legal_basis  = SellAI_Returns_Request::BASIS_WARRANTY;
+			$mock->description  = __( 'Zamek w kurtce przestał działać po tygodniu użytkowania.', 'sell-ai-returns' );
+		}
 
 		$html = SellAI_Returns_Mailer::render_email_preview( $mock, $type, $color, $title, $footer );
 		header( 'Content-Type: text/html; charset=UTF-8' );
@@ -147,6 +170,14 @@ class SellAI_Returns_Settings {
 		$withdrawal_exempt_categories = array_map( 'intval', (array) ( $s['withdrawal_exempt_categories'] ?? [] ) );
 		$withdrawal_exempt_tags       = array_map( 'intval', (array) ( $s['withdrawal_exempt_tags'] ?? [] ) );
 
+		$withdrawal_enabled             = ( $s['withdrawal_enabled'] ?? '1' ) === '1';
+		$withdrawal_account_buttons     = ( $s['withdrawal_account_buttons'] ?? '1' ) === '1';
+		$withdrawal_email_link          = ( $s['withdrawal_email_link'] ?? '1' ) === '1';
+		$withdrawal_guest_code          = ( $s['withdrawal_guest_code'] ?? '0' ) === '1';
+		$withdrawal_window_days         = (int) ( $s['withdrawal_window_days'] ?? SellAI_Returns_Withdrawal::DEFAULT_WINDOW_DAYS );
+		$withdrawal_button_label        = (string) ( $s['withdrawal_button_label'] ?? '' );
+		$withdrawal_return_instructions = (string) ( $s['withdrawal_return_instructions'] ?? '' );
+
 		$delete_data_on_uninstall = ( $s['delete_data_on_uninstall'] ?? '0' ) === '1';
 
 		$tabs = [
@@ -164,21 +195,16 @@ class SellAI_Returns_Settings {
 		 */
 		$tabs = (array) apply_filters( 'sellai_returns_admin_settings_tabs', $tabs );
 
-		$preview_url = add_query_arg( [
-			'action' => 'sellai_returns_email_preview',
-			'type'   => 'customer',
-			'color'  => rawurlencode( $email_accent_color ),
-			'title'  => rawurlencode( $email_header_title ),
-			'footer' => rawurlencode( $email_footer_text ),
-		], admin_url( 'admin-ajax.php' ) );
-
-		$preview_merchant_url = add_query_arg( [
-			'action' => 'sellai_returns_email_preview',
-			'type'   => 'merchant',
-			'color'  => rawurlencode( $email_accent_color ),
-			'title'  => rawurlencode( $email_header_title ),
-			'footer' => rawurlencode( $email_footer_text ),
-		], admin_url( 'admin-ajax.php' ) );
+		$preview_urls = [];
+		foreach ( [ 'customer', 'merchant', 'withdrawal', 'withdrawal_merchant' ] as $preview_type ) {
+			$preview_urls[ $preview_type ] = add_query_arg( [
+				'action' => 'sellai_returns_email_preview',
+				'type'   => $preview_type,
+				'color'  => rawurlencode( $email_accent_color ),
+				'title'  => rawurlencode( $email_header_title ),
+				'footer' => rawurlencode( $email_footer_text ),
+			], admin_url( 'admin-ajax.php' ) );
+		}
 		?>
 		<div class="wrap sellai-returns-admin-wrap">
 
@@ -331,8 +357,10 @@ class SellAI_Returns_Settings {
 							</div>
 						</div>
 						<div style="margin-top:12px;display:flex;gap:8px;flex-wrap:wrap;">
-							<a id="preview-customer-btn" href="<?php echo esc_url( $preview_url ); ?>" target="_blank" class="button"><?php esc_html_e( 'Podgląd e-mail klienta', 'sell-ai-returns' ); ?> ↗</a>
-							<a id="preview-merchant-btn" href="<?php echo esc_url( $preview_merchant_url ); ?>" target="_blank" class="button"><?php esc_html_e( 'Podgląd powiadomienia', 'sell-ai-returns' ); ?> ↗</a>
+							<a id="preview-customer-btn" data-preview-type="customer" href="<?php echo esc_url( $preview_urls['customer'] ); ?>" target="_blank" class="button"><?php esc_html_e( 'Podgląd e-mail klienta', 'sell-ai-returns' ); ?> ↗</a>
+							<a id="preview-merchant-btn" data-preview-type="merchant" href="<?php echo esc_url( $preview_urls['merchant'] ); ?>" target="_blank" class="button"><?php esc_html_e( 'Podgląd powiadomienia', 'sell-ai-returns' ); ?> ↗</a>
+							<a data-preview-type="withdrawal" href="<?php echo esc_url( $preview_urls['withdrawal'] ); ?>" target="_blank" class="button"><?php esc_html_e( 'Podgląd: potwierdzenie odstąpienia', 'sell-ai-returns' ); ?> ↗</a>
+							<a data-preview-type="withdrawal_merchant" href="<?php echo esc_url( $preview_urls['withdrawal_merchant'] ); ?>" target="_blank" class="button"><?php esc_html_e( 'Podgląd: powiadomienie o odstąpieniu', 'sell-ai-returns' ); ?> ↗</a>
 						</div>
 					</div>
 				</div>
@@ -440,6 +468,60 @@ class SellAI_Returns_Settings {
 				</div>
 
 				<?php elseif ( $tab === 'prawne' ) : ?>
+
+				<div class="sa-card">
+					<h2><?php esc_html_e( 'Odstąpienie od umowy', 'sell-ai-returns' ); ?></h2>
+					<p style="font-size:13px;color:#666;margin-bottom:20px;"><?php esc_html_e( 'Klient może odstąpić od umowy online, bez podawania przyczyny: wybiera produkty i potwierdza oświadczenie, a wtyczka od razu wysyła mu potwierdzenie z datą i godziną. Odstąpienia trafiają na tę samą listę zgłoszeń co reklamacje.', 'sell-ai-returns' ); ?></p>
+					<?php if ( $returns_page_id <= 0 ) : ?>
+						<div class="notice notice-warning inline" style="margin:0 0 16px;"><p>
+							<?php esc_html_e( 'Najpierw wybierz stronę z formularzem zgłoszeń — bez niej przyciski i linki nie będą wyświetlane.', 'sell-ai-returns' ); ?>
+							<a href="<?php echo esc_url( admin_url( 'admin.php?page=' . self::PAGE_SLUG . '&tab=wyglad' ) ); ?>"><?php esc_html_e( 'Przejdź do ustawień wyglądu formularza →', 'sell-ai-returns' ); ?></a>
+						</p></div>
+					<?php endif; ?>
+					<table class="form-table">
+						<tr>
+							<th scope="row"><?php esc_html_e( 'Funkcja odstąpienia', 'sell-ai-returns' ); ?></th>
+							<td><label><input type="checkbox" name="withdrawal_enabled" value="1" <?php checked( $withdrawal_enabled ); ?>><?php esc_html_e( 'Włącz odstąpienie od umowy online', 'sell-ai-returns' ); ?></label></td>
+						</tr>
+						<tr>
+							<th scope="row"><label for="withdrawal_button_label"><?php esc_html_e( 'Napis przycisku', 'sell-ai-returns' ); ?></label></th>
+							<td>
+								<input type="text" id="withdrawal_button_label" name="withdrawal_button_label" value="<?php echo esc_attr( $withdrawal_button_label ); ?>" class="regular-text" maxlength="80" placeholder="<?php echo esc_attr( SellAI_Returns_Withdrawal::default_button_label() ); ?>">
+								<p class="description"><?php esc_html_e( 'Zostaw puste, aby użyć domyślnego napisu. Przepisy wymagają, by przycisk jednoznacznie wskazywał odstąpienie od umowy — zmieniaj go ostrożnie.', 'sell-ai-returns' ); ?></p>
+							</td>
+						</tr>
+						<tr>
+							<th scope="row"><?php esc_html_e( 'Gdzie pokazywać', 'sell-ai-returns' ); ?></th>
+							<td>
+								<label style="display:block;margin-bottom:6px;"><input type="checkbox" name="withdrawal_account_buttons" value="1" <?php checked( $withdrawal_account_buttons ); ?>><?php esc_html_e( 'Przycisk przy zamówieniach w Moim koncie', 'sell-ai-returns' ); ?></label>
+								<label style="display:block;"><input type="checkbox" name="withdrawal_email_link" value="1" <?php checked( $withdrawal_email_link ); ?>><?php esc_html_e( 'Link w e-mailach do klienta i na stronie podziękowania za zamówienie', 'sell-ai-returns' ); ?></label>
+								<p class="description"><?php esc_html_e( 'Link z e-maila otwiera formularz od razu dla danego zamówienia — również klientom bez konta.', 'sell-ai-returns' ); ?></p>
+							</td>
+						</tr>
+						<tr>
+							<th scope="row"><label for="withdrawal_window_days"><?php esc_html_e( 'Jak długo pokazywać przycisk', 'sell-ai-returns' ); ?></label></th>
+							<td>
+								<input type="number" id="withdrawal_window_days" name="withdrawal_window_days" value="<?php echo (int) $withdrawal_window_days; ?>" min="<?php echo (int) SellAI_Returns_Withdrawal::MIN_WINDOW_DAYS; ?>" max="<?php echo (int) SellAI_Returns_Withdrawal::MAX_WINDOW_DAYS; ?>" style="width:70px;">
+								<?php esc_html_e( 'dni po zmianie statusu na „Zrealizowane”', 'sell-ai-returns' ); ?>
+								<p class="description"><?php esc_html_e( 'Przed zrealizowaniem zamówienia przycisk jest dostępny zawsze. WooCommerce nie zna daty doręczenia, a ustawowe 14 dni liczy się od doręczenia — dlatego domyślnie 30 dni, z zapasem na czas dostawy.', 'sell-ai-returns' ); ?></p>
+							</td>
+						</tr>
+						<tr>
+							<th scope="row"><?php esc_html_e( 'Klienci bez konta', 'sell-ai-returns' ); ?></th>
+							<td>
+								<label><input type="checkbox" name="withdrawal_guest_code" value="1" <?php checked( $withdrawal_guest_code ); ?>><?php esc_html_e( 'Wymagaj kodu z e-maila, gdy klient wpisuje numer zamówienia ręcznie', 'sell-ai-returns' ); ?></label>
+								<p class="description"><?php esc_html_e( 'Domyślnie wystarczy numer zamówienia i adres e-mail z zamówienia. Klienci otwierający link z e-maila nigdy nie muszą podawać kodu.', 'sell-ai-returns' ); ?></p>
+							</td>
+						</tr>
+						<tr>
+							<th scope="row"><label for="withdrawal_return_instructions"><?php esc_html_e( 'Instrukcja odesłania towaru', 'sell-ai-returns' ); ?></label></th>
+							<td>
+								<textarea id="withdrawal_return_instructions" name="withdrawal_return_instructions" rows="5" class="large-text" placeholder="<?php esc_attr_e( 'Np. adres do odesłania, kto ponosi koszt przesyłki, termin 14 dni na odesłanie towaru.', 'sell-ai-returns' ); ?>"><?php echo esc_textarea( $withdrawal_return_instructions ); ?></textarea>
+								<p class="description"><?php esc_html_e( 'Pokazywana klientowi po złożeniu oświadczenia i w e-mailu z potwierdzeniem.', 'sell-ai-returns' ); ?></p>
+							</td>
+						</tr>
+					</table>
+				</div>
 
 				<div class="sa-card">
 					<h2><?php esc_html_e( 'Wyjątki od prawa odstąpienia (art. 38 UPC)', 'sell-ai-returns' ); ?></h2>

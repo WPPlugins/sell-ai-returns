@@ -13,14 +13,22 @@
 	if ( ! cfg.nonce )   cfg.nonce   = wizard.dataset.nonce || '';
 	if ( ! cfg.ajaxUrl ) cfg.ajaxUrl = wizard.dataset.ajaxUrl || '';
 	if ( ! cfg.actions ) cfg.actions = {
-		sendCode:   'sellai_returns_send_code',
-		verifyCode: 'sellai_returns_verify_code',
-		submit:     'sellai_returns_submit',
-		wcSession:  'sellai_returns_wc_session',
+		sendCode:    'sellai_returns_send_code',
+		verifyCode:  'sellai_returns_verify_code',
+		submit:      'sellai_returns_submit',
+		wcSession:   'sellai_returns_wc_session',
+		keySession:  'sellai_returns_key_session',
+		orderLookup: 'sellai_returns_order_lookup',
+		withdraw:    'sellai_returns_withdraw',
 	};
 
 	var i18n = cfg.i18n  || {};
 	var acts = cfg.actions;
+
+	var withdrawalEnabled = cfg.withdrawalEnabled === 'yes';
+	var guestCodeRequired = cfg.guestCodeRequired === 'yes';
+	var preselectId       = parseInt( wizard.dataset.preselectOrder || '0', 10 );
+	var orderKey          = wizard.dataset.orderKey || '';
 
 	function formatPrice( amount ) {
 		var num      = parseFloat( amount ) || 0;
@@ -36,8 +44,8 @@
 
 		switch ( pos ) {
 			case 'left':        return symbol + formatted;
-			case 'left_space':  return symbol + ' ' + formatted;
-			case 'right_space': return formatted + ' ' + symbol;
+			case 'left_space':  return symbol + ' ' + formatted;
+			case 'right_space': return formatted + ' ' + symbol;
 			default:            return formatted + symbol;
 		}
 	}
@@ -45,8 +53,10 @@
 	// ── State ─────────────────────────────────────────────────────────────────
 
 	var state = {
+		mode:          'complaint', // 'complaint' | 'withdrawal'
 		step:          1,
-		phase:         'email',   // 'email' | 'code' | 'orders'
+		phase:         'email',   // 'loading' | 'lookup' | 'email' | 'code' | 'orders'
+		identifiedBy:  '',        // 'account' | 'key' | 'lookup' | 'code'
 		email:         '',
 		sessionToken:  '',
 		orders:        [],
@@ -54,6 +64,12 @@
 		products:      [],        // [{product_id, variation_id, item_id, name, qty, qty_selected, price, sku, image, reason}]
 		description:   '',
 		files:         [],        // File objects
+	};
+
+	// Panes counted by the progress indicator, per flow.
+	var flows = {
+		complaint:  [ 1, 2, 3, 4 ],
+		withdrawal: [ 1, 'withdraw' ],
 	};
 
 	// Per-product reason → legal basis (mirrors SellAI_Returns_Request::reason_to_basis()).
@@ -85,18 +101,25 @@
 	function $$( sel, ctx ) { return Array.from( ( ctx || wizard ).querySelectorAll( sel ) ); }
 
 	var panes = {
-		1: $( '#sar-pane-1' ),
-		2: $( '#sar-pane-2' ),
-		3: $( '#sar-pane-3' ),
-		4: $( '#sar-pane-4' ),
-		success: $( '#sar-pane-success' ),
+		mode:     $( '#sar-pane-mode' ),
+		1:        $( '#sar-pane-1' ),
+		2:        $( '#sar-pane-2' ),
+		3:        $( '#sar-pane-3' ),
+		4:        $( '#sar-pane-4' ),
+		withdraw: $( '#sar-pane-withdraw' ),
+		success:  $( '#sar-pane-success' ),
 	};
 
 	var phases = {
-		email:  $( '#sar-phase-email' ),
-		code:   $( '#sar-phase-code' ),
-		orders: $( '#sar-phase-orders' ),
+		loading: $( '#sar-phase-loading' ),
+		lookup:  $( '#sar-phase-lookup' ),
+		email:   $( '#sar-phase-email' ),
+		code:    $( '#sar-phase-code' ),
+		orders:  $( '#sar-phase-orders' ),
 	};
+
+	var progress   = $( '#sar-progress' );
+	var modeSwitch = $( '#sar-mode-switch' );
 
 	// ── Step/phase rendering ──────────────────────────────────────────────────
 
@@ -105,6 +128,8 @@
 		Object.keys( panes ).forEach( function ( k ) {
 			if ( panes[ k ] ) panes[ k ].hidden = k !== String( step );
 		} );
+		if ( progress ) progress.hidden = step === 'mode';
+		if ( modeSwitch ) modeSwitch.hidden = state.mode !== 'withdrawal' || step === 'mode';
 		updateProgress();
 		wizard.scrollIntoView( { behavior: 'smooth', block: 'start' } );
 	}
@@ -120,18 +145,22 @@
 		Object.keys( panes ).forEach( function ( k ) {
 			if ( panes[ k ] ) panes[ k ].hidden = true;
 		} );
+		if ( modeSwitch ) modeSwitch.hidden = true;
 		panes.success.hidden = false;
 		wizard.scrollIntoView( { behavior: 'smooth', block: 'start' } );
 	}
 
 	function updateProgress() {
-		var step = state.step;
-		var dots = $$( '.sar-step-dot' );
-		var lines = $$( '.sar-step-line' );
+		var flow    = flows[ state.mode ];
+		var total   = flow.length;
+		var step    = flow.indexOf( state.step ) + 1;
+		var dots    = $$( '.sar-step-dot' );
+		var lines   = $$( '.sar-step-line' );
 		var caption = $( '#sar-step-caption' );
 
 		dots.forEach( function ( dot ) {
 			var n = parseInt( dot.dataset.step, 10 );
+			dot.hidden = n > total;
 			dot.classList.remove( 'sar-step-dot--active', 'sar-step-dot--done' );
 			dot.textContent = String( n );
 			if ( n < step ) {
@@ -144,15 +173,13 @@
 
 		lines.forEach( function ( line ) {
 			var after = parseInt( line.dataset.after, 10 );
+			line.hidden = after >= total;
 			line.classList.toggle( 'sar-step-line--done', after < step );
 		} );
 
-		var names = i18n.stepNames || [];
+		var names = ( state.mode === 'withdrawal' ? i18n.withdrawalStepNames : i18n.stepNames ) || [];
 		if ( caption && names[ step - 1 ] ) {
-			caption.textContent = ( i18n.stepLabel || 'Krok %1$d z %2$d: %3$s' )
-				.replace( '%1$d', String( step ) )
-				.replace( '%2$d', '4' )
-				.replace( '%3$s', names[ step - 1 ] );
+			caption.textContent = fmt( i18n.stepLabel || 'Krok %1$d z %2$d: %3$s', [ step, total, names[ step - 1 ] ] );
 		}
 	}
 
@@ -214,11 +241,161 @@
 			.finally( function () { if ( btn ) setLoading( btn, false ); } );
 	}
 
+	// ── Mode and identification ───────────────────────────────────────────────
+
+	// Mode tiles, the "file a complaint instead" link and the step 2 hint carry data-mode.
+	wizard.addEventListener( 'click', function ( e ) {
+		var el = e.target.closest( '[data-mode]' );
+		if ( ! el || ! wizard.contains( el ) ) return;
+		e.preventDefault();
+		setMode( el.dataset.mode );
+	} );
+
+	// Switching modes keeps the verified session and the selected order.
+	function setMode( mode ) {
+		clearMsg( globalMsg );
+		state.mode = mode === 'withdrawal' ? 'withdrawal' : 'complaint';
+
+		if ( state.selectedOrder ) {
+			openOrder( state.selectedOrder );
+		} else if ( state.sessionToken ) {
+			showOrders();
+		} else {
+			identify();
+		}
+	}
+
+	// Order key from an email link, then the logged-in account, then a form.
+	function identify() {
+		if ( orderKey && preselectId ) {
+			loadSession( acts.keySession, { order_id: String( preselectId ), key: orderKey }, 'key', function ( msg ) {
+				showMsg( globalMsg, msg, 'error' );
+				orderKey = '';
+				identify();
+			} );
+		} else if ( cfg.isLoggedIn === 'yes' ) {
+			loadSession( acts.wcSession, { order_id: String( preselectId ) }, 'account', function ( msg ) {
+				// Without an order in the URL an account without orders is not an error.
+				if ( preselectId ) showMsg( globalMsg, msg, 'error' );
+				showManual();
+			} );
+		} else {
+			showManual();
+		}
+	}
+
+	function showManual() {
+		showStep( 1 );
+		showPhase( state.mode === 'withdrawal' && ! guestCodeRequired && phases.lookup ? 'lookup' : 'email' );
+	}
+
+	function loadSession( action, data, via, onFail ) {
+		showStep( 1 );
+		showPhase( 'loading' );
+		ajax( action, data, function ( res ) { onIdentified( res, via ); }, onFail );
+	}
+
+	function onIdentified( data, via ) {
+		state.sessionToken  = data.sessionToken;
+		state.email         = data.email || state.email;
+		state.orders        = data.orders || [];
+		state.identifiedBy  = via;
+		state.selectedOrder = null;
+
+		var emailDisplay = $( '#sar-email-display-2' );
+		if ( emailDisplay ) emailDisplay.textContent = state.email;
+
+		// A link or lookup identifies exactly one order; ?order_id= preselects one.
+		var single = ( via === 'key' || via === 'lookup' ) ? state.orders[0] : null;
+		var pick   = state.orders.find( function ( o ) { return o.id === preselectId; } ) || single;
+
+		if ( pick ) {
+			openOrder( pick );
+		} else {
+			showOrders();
+		}
+	}
+
+	function ordersForMode() {
+		if ( state.mode === 'withdrawal' ) return state.orders;
+		return state.orders.filter( function ( o ) { return o.complaint_open; } );
+	}
+
+	function showOrders() {
+		renderOrders( ordersForMode() );
+
+		var other = $( '#sar-orders-other' );
+		if ( other ) other.hidden = state.identifiedBy !== 'account' && state.identifiedBy !== 'key';
+
+		var next = $( '#sar-btn-to-step2' );
+		if ( next && i18n.nextProducts ) {
+			next.textContent = state.mode === 'withdrawal' ? i18n.nextStatement : i18n.nextProducts;
+		}
+
+		var back = $( '#sar-btn-back-to-code' );
+		if ( back ) {
+			back.hidden = ! ( state.identifiedBy === 'code' || state.identifiedBy === 'lookup' || panes.mode );
+			back.parentNode.classList.toggle( 'sar-actions--right', back.hidden );
+		}
+
+		showStep( 1 );
+		showPhase( 'orders' );
+	}
+
+	function openOrder( order ) {
+		if ( state.mode === 'withdrawal' ) {
+			state.selectedOrder = order;
+			renderWithdrawal( order );
+			showStep( 'withdraw' );
+		} else if ( order.complaint_open ) {
+			state.selectedOrder = order;
+			renderProducts( order );
+			updateWithdrawalAlert( order );
+			var lbl = $( '#sar-order-number-label' );
+			if ( lbl ) lbl.textContent = '#' + order.number;
+			showStep( 2 );
+		} else {
+			state.selectedOrder = null;
+			showOrders();
+		}
+	}
+
+	// ── Step 1: Order number + email (withdrawal) ─────────────────────────────
+
+	var btnLookup   = $( '#sar-btn-lookup' );
+	var lookupNum   = $( '#sar-lookup-number' );
+	var lookupEmail = $( '#sar-lookup-email' );
+
+	function doLookup() {
+		clearMsg( globalMsg );
+		var number = lookupNum.value.trim();
+		var email  = lookupEmail.value.trim();
+		if ( ! number || ! email ) {
+			showMsg( globalMsg, t( 'lookupMissing' ), 'error' );
+			return;
+		}
+		state.email = email;
+
+		ajax( acts.orderLookup, { order_number: number, email: email },
+			function ( data ) { onIdentified( data, 'lookup' ); },
+			function ( msg ) { showMsg( globalMsg, msg, 'error' ); },
+			btnLookup
+		);
+	}
+
+	if ( btnLookup ) {
+		btnLookup.addEventListener( 'click', doLookup );
+		[ lookupNum, lookupEmail ].forEach( function ( input ) {
+			input.addEventListener( 'keydown', function ( e ) {
+				if ( e.key === 'Enter' ) { e.preventDefault(); doLookup(); }
+			} );
+		} );
+	}
+
 	// ── Step 1: Email ─────────────────────────────────────────────────────────
 
 	var btnSend  = $( '#sar-btn-send-code' );
 	var emailIn  = $( '#sar-email' );
-	var emailMsg = $( '#sar-phase-email .sar-field' );
 
 	function doSendCode() {
 		clearMsg( globalMsg );
@@ -276,19 +453,7 @@
 		var code = ( codeIn ? codeIn.value : '' ).replace( /\D/g, '' );
 
 		ajax( acts.verifyCode, { email: state.email, code: code },
-			function ( data ) {
-				state.sessionToken = data.sessionToken;
-				state.orders       = data.orders || [];
-				renderOrders( state.orders );
-				showPhase( 'orders' );
-				// Auto-advance to step 2 if order was pre-selected from URL
-				if ( parseInt( wizard.dataset.preselectOrder || '0', 10 ) && state.selectedOrder ) {
-					setTimeout( function () {
-						var btn = $( '#sar-btn-to-step2' );
-						if ( btn && ! btn.disabled ) { btn.click(); }
-					}, 350 );
-				}
-			},
+			function ( data ) { onIdentified( data, 'code' ); },
 			function ( msg ) { showMsg( globalMsg, msg, 'error' ); },
 			btnVerify
 		);
@@ -307,8 +472,19 @@
 
 	function renderOrders( orders ) {
 		var list = $( '#sar-orders-list' );
+		var next = $( '#sar-btn-to-step2' );
 		if ( ! list ) return;
+
+		// Keep the current choice when coming back; otherwise use ?order_id= from the URL.
+		var keepId = state.selectedOrder ? state.selectedOrder.id : preselectId;
+		state.selectedOrder = null;
+		if ( next ) next.disabled = true;
 		list.innerHTML = '';
+
+		if ( ! orders.length ) {
+			list.innerHTML = '<p class="sar-hint">' + escHtml( t( 'noOrders' ) ) + '</p>';
+			return;
+		}
 
 		orders.forEach( function ( order ) {
 			var id   = 'sar-order-' + order.id;
@@ -316,8 +492,11 @@
 			item.className = 'sar-order-pick';
 			item.setAttribute( 'for', id );
 
-			var badge = order.eligible_for_withdrawal
-				? '<span class="sar-order-withdrawal-badge">✓ ' + escHtml( i18n.withdrawalAvailable || 'Dostępne odstąpienie (14 dni)' ) + '</span>'
+			var badgeText = withdrawalEnabled
+				? ( order.withdrawal_open ? t( 'withdrawalOpenBadge' ) : '' )
+				: ( order.eligible_for_withdrawal ? ( i18n.withdrawalAvailable || 'Dostępne odstąpienie (14 dni)' ) : '' );
+			var badge = badgeText
+				? '<span class="sar-order-withdrawal-badge">✓ ' + escHtml( badgeText ) + '</span>'
 				: '';
 
 			item.innerHTML =
@@ -336,17 +515,14 @@
 				$$( '.sar-order-pick' ).forEach( function ( el ) { el.classList.remove( 'sar-order-pick--selected' ); } );
 				item.classList.add( 'sar-order-pick--selected' );
 				state.selectedOrder = order;
-				var btn = $( '#sar-btn-to-step2' );
-				if ( btn ) btn.disabled = false;
+				if ( next ) next.disabled = false;
 			} );
 
 			list.appendChild( item );
 		} );
 
-		// Auto-select if ?order_id= came from URL (e.g. WC My Account button)
-		var preselectId = parseInt( wizard.dataset.preselectOrder || '0', 10 );
-		if ( preselectId ) {
-			var matchRadio = list.querySelector( 'input[value="' + preselectId + '"]' );
+		if ( keepId ) {
+			var matchRadio = list.querySelector( 'input[value="' + keepId + '"]' );
 			if ( matchRadio ) {
 				matchRadio.checked = true;
 				matchRadio.dispatchEvent( new Event( 'change' ) );
@@ -354,22 +530,35 @@
 		}
 	}
 
-	// ── Step 1 → Step 2 ───────────────────────────────────────────────────────
+	// ── Step 1: Order list navigation ─────────────────────────────────────────
 
 	var btnBackCode = $( '#sar-btn-back-to-code' );
 	if ( btnBackCode ) {
-		btnBackCode.addEventListener( 'click', function () { showPhase( 'code' ); } );
+		btnBackCode.addEventListener( 'click', function () {
+			clearMsg( globalMsg );
+			if ( state.identifiedBy === 'code' ) {
+				showPhase( 'code' );
+			} else if ( state.identifiedBy === 'lookup' ) {
+				showPhase( 'lookup' );
+			} else if ( panes.mode ) {
+				state.selectedOrder = null;
+				showStep( 'mode' );
+			}
+		} );
+	}
+
+	var btnOtherOrder = $( '#sar-btn-other-order' );
+	if ( btnOtherOrder ) {
+		btnOtherOrder.addEventListener( 'click', function () {
+			clearMsg( globalMsg );
+			showManual();
+		} );
 	}
 
 	var btnToStep2 = $( '#sar-btn-to-step2' );
 	if ( btnToStep2 ) {
 		btnToStep2.addEventListener( 'click', function () {
-			if ( ! state.selectedOrder ) return;
-			renderProducts( state.selectedOrder );
-			updateWithdrawalAlert( state.selectedOrder );
-			var lbl = $( '#sar-order-number-label' );
-			if ( lbl ) lbl.textContent = '#' + state.selectedOrder.number;
-			showStep( 2 );
+			if ( state.selectedOrder ) openOrder( state.selectedOrder );
 		} );
 	}
 
@@ -386,22 +575,34 @@
 		{ value: 'other',           label: i18n.reasonOther          || 'Inne' },
 	];
 
+	function productThumb( p ) {
+		return p.image
+			? '<img src="' + escAttr( p.image ) + '" alt="" loading="lazy">'
+			: '<span class="sar-product-thumb-placeholder">📦</span>';
+	}
+
+	function productMeta( p ) {
+		return ( p.sku ? escHtml( p.sku ) + ' · ' : '' ) +
+			escHtml( String( p.qty ) ) + ' ' + escHtml( i18n.pcs || 'szt.' ) + ' · ' + escHtml( formatPrice( p.price ) );
+	}
+
 	function renderProducts( order ) {
 		var list = $( '#sar-products-list' );
 		if ( ! list ) return;
 		list.innerHTML = '';
 		state.products = [];
 
+		// With the withdrawal module on, withdrawal has its own statement flow.
+		var reasons = withdrawalEnabled
+			? productReasons.filter( function ( r ) { return r.value !== 'mind_change'; } )
+			: productReasons;
+
 		( order.products || [] ).forEach( function ( p ) {
 			var pid = 'sar-prod-' + p.item_id;
 			var item = document.createElement( 'div' );
 			item.className = 'sar-product-pick';
 
-			var imgHtml = p.image
-				? '<img src="' + escAttr( p.image ) + '" alt="" loading="lazy">'
-				: '<span class="sar-product-thumb-placeholder">📦</span>';
-
-			var reasonOptions = productReasons.map( function ( r ) {
+			var reasonOptions = reasons.map( function ( r ) {
 				// art. 38 UPC: block "mind_change" (odstąpienie) when the order has exempt products.
 				if ( r.value === 'mind_change' && order.withdrawal_blocked ) {
 					return '<option value="' + escAttr( r.value ) + '" disabled>' +
@@ -414,13 +615,10 @@
 			item.innerHTML =
 				'<label class="sar-product-pick-main" for="' + escAttr( pid ) + '">' +
 					'<input type="checkbox" id="' + escAttr( pid ) + '" value="' + escAttr( String( p.item_id ) ) + '">' +
-					'<div class="sar-product-thumb">' + imgHtml + '</div>' +
+					'<div class="sar-product-thumb">' + productThumb( p ) + '</div>' +
 					'<div class="sar-product-info">' +
 						'<div class="sar-product-name">' + escHtml( p.name ) + '</div>' +
-						'<div class="sar-product-meta">' +
-							( p.sku ? escHtml( p.sku ) + ' · ' : '' ) +
-							escHtml( String( p.qty ) ) + ' ' + escHtml( i18n.pcs || 'szt.' ) + ' · ' + escHtml( formatPrice( p.price ) ) +
-						'</div>' +
+						'<div class="sar-product-meta">' + productMeta( p ) + '</div>' +
 					'</div>' +
 					'<div class="sar-product-qty">' +
 						'<label for="' + escAttr( pid ) + '-qty">' + ( i18n.qty || 'Ilość:' ) + '</label>' +
@@ -455,6 +653,16 @@
 		var alertEl = $( '#sar-withdrawal-alert' );
 		if ( ! alertEl ) return;
 
+		if ( withdrawalEnabled ) {
+			alertEl.hidden = ! order.withdrawal_open;
+			if ( order.withdrawal_open ) {
+				alertEl.className = 'sar-alert sar-alert--info';
+				alertEl.innerHTML = '<span aria-hidden="true">ℹ️</span><div>' + escHtml( t( 'withdrawalHint' ) ) + ' ' +
+					'<button type="button" class="sar-btn-link" data-mode="withdrawal">' + escHtml( t( 'withdrawalHintLink' ) ) + '</button></div>';
+			}
+			return;
+		}
+
 		if ( order.withdrawal_blocked ) {
 			var msg = order.withdrawal_block_reason === 'virtual'
 				? ( i18n.withdrawalBlockedVirtual || 'To zamówienie zawiera produkty cyfrowe lub wirtualne — prawo odstąpienia od umowy nie przysługuje (art. 38 pkt 13 ustawy o prawach konsumenta).' )
@@ -478,7 +686,7 @@
 
 	function collectProducts() {
 		var items = [];
-		$$( '.sar-product-pick' ).forEach( function ( item ) {
+		$$( '.sar-product-pick', $( '#sar-products-list' ) ).forEach( function ( item ) {
 			var cb     = item.querySelector( 'input[type="checkbox"]' );
 			var qIn    = item.querySelector( 'input[type="number"]' );
 			var reason = item.querySelector( '.sar-product-reason-select' );
@@ -511,12 +719,10 @@
 	var btnBackStep1 = $( '#sar-btn-back-to-step1' );
 	if ( btnBackStep1 ) {
 		btnBackStep1.addEventListener( 'click', function () {
-			showStep( 1 );
 			if ( state.orders.length ) {
-				renderOrders( state.orders );
-				showPhase( 'orders' );
+				showOrders();
 			} else {
-				showPhase( 'email' );
+				showManual();
 			}
 		} );
 	}
@@ -714,6 +920,192 @@
 		} );
 	}
 
+	// ── Withdrawal: statement ─────────────────────────────────────────────────
+
+	var wForm       = $( '#sar-withdraw-form' );
+	var wClosed     = $( '#sar-withdraw-closed' );
+	var wItems      = $( '#sar-withdraw-items' );
+	var wName       = $( '#sar-w-name' );
+	var wEmail      = $( '#sar-w-email' );
+	var wNotes      = $( '#sar-w-notes' );
+	var wPreview    = $( '#sar-statement-preview' );
+	var btnWithdraw = $( '#sar-btn-withdraw' );
+
+	function renderWithdrawal( order ) {
+		if ( ! wForm ) return;
+
+		wClosed.hidden = !! order.withdrawal_open;
+		wForm.hidden   = ! order.withdrawal_open;
+
+		// Keep what the customer typed when coming back to the same order.
+		if ( ! order.withdrawal_open || wForm.dataset.orderId === String( order.id ) ) return;
+		wForm.dataset.orderId = String( order.id );
+
+		$( '#sar-withdraw-order' ).textContent = fmt( t( 'orderHeading' ), [ order.number, order.date ] );
+		wName.value  = order.customer_name || '';
+		wEmail.value = order.email || state.email || '';
+		wNotes.value = '';
+
+		wItems.innerHTML = '';
+		( order.products || [] ).forEach( function ( p ) {
+			wItems.appendChild( renderWithdrawalItem( p ) );
+		} );
+
+		updateStatement();
+	}
+
+	function renderWithdrawalItem( p ) {
+		var pid  = 'sar-w-prod-' + p.item_id;
+		var left = parseInt( p.withdrawable_qty, 10 ) || 0;
+		var note = '';
+		if ( p.exemption ) {
+			note = p.exemption === 'virtual' ? t( 'exemptVirtual' ) : t( 'exemptOther' );
+		} else if ( left < 1 ) {
+			note = t( 'alreadyWithdrawn' );
+		}
+
+		var qtyHtml = '';
+		if ( ! note ) {
+			var options = '';
+			for ( var q = 1; q <= left; q++ ) {
+				options += '<option value="' + q + '"' + ( q === left ? ' selected' : '' ) + '>' + q + '</option>';
+			}
+			qtyHtml =
+				'<div class="sar-product-qty">' +
+					'<label for="' + escAttr( pid ) + '-qty">' + escHtml( t( 'qty' ) ) + '</label>' +
+					'<select id="' + escAttr( pid ) + '-qty">' + options + '</select>' +
+				'</div>';
+		}
+
+		var item = document.createElement( 'div' );
+		item.className = 'sar-product-pick ' + ( note ? 'sar-product-pick--disabled' : 'sar-product-pick--selected' );
+		item.innerHTML =
+			'<label class="sar-product-pick-main" for="' + escAttr( pid ) + '">' +
+				'<input type="checkbox" id="' + escAttr( pid ) + '" value="' + escAttr( String( p.item_id ) ) + '"' + ( note ? ' disabled' : ' checked' ) + '>' +
+				'<div class="sar-product-thumb">' + productThumb( p ) + '</div>' +
+				'<div class="sar-product-info">' +
+					'<div class="sar-product-name">' + escHtml( p.name ) + '</div>' +
+					'<div class="sar-product-meta">' + productMeta( p ) + '</div>' +
+					( note ? '<div class="sar-product-note">' + escHtml( note ) + '</div>' : '' ) +
+				'</div>' +
+				qtyHtml +
+			'</label>';
+
+		var cb  = item.querySelector( 'input[type="checkbox"]' );
+		var sel = item.querySelector( 'select' );
+
+		cb.addEventListener( 'change', function () {
+			item.classList.toggle( 'sar-product-pick--selected', cb.checked );
+			if ( sel ) sel.disabled = ! cb.checked;
+			updateStatement();
+		} );
+		if ( sel ) sel.addEventListener( 'change', updateStatement );
+
+		return item;
+	}
+
+	function collectWithdrawalItems() {
+		var products = ( state.selectedOrder && state.selectedOrder.products ) || [];
+		var items    = [];
+
+		$$( '.sar-product-pick', wItems ).forEach( function ( item ) {
+			var cb  = item.querySelector( 'input[type="checkbox"]' );
+			var sel = item.querySelector( 'select' );
+			if ( ! cb || ! cb.checked || cb.disabled || ! sel ) return;
+
+			var itemId = parseInt( cb.value, 10 );
+			var prod   = products.find( function ( p ) { return p.item_id === itemId; } );
+			if ( prod ) items.push( { item_id: itemId, qty: parseInt( sel.value, 10 ), name: prod.name } );
+		} );
+
+		return items;
+	}
+
+	// Same wording as SellAI_Returns_Form::withdrawal_statement() — templates come from the server.
+	function statementText( name, items, order, notes ) {
+		var tpl   = i18n.statement || {};
+		var lines = [ tpl.title, '', fmt( tpl.intro, [ name || '…' ] ) ];
+
+		items.forEach( function ( it ) {
+			lines.push( fmt( tpl.line, [ it.name, it.qty ] ) );
+		} );
+		lines.push( '', fmt( tpl.order, [ order.number, order.date ] ) );
+
+		var text = lines.join( '\n' );
+		return notes ? text + '\n\n' + fmt( tpl.notes, [ notes ] ) : text;
+	}
+
+	function updateStatement() {
+		var order = state.selectedOrder;
+		if ( ! order || ! wPreview ) return;
+
+		var items = collectWithdrawalItems();
+		var name  = wName.value.trim();
+		var email = wEmail.value.trim();
+
+		wPreview.textContent  = statementText( name, items, order, wNotes.value.trim() );
+		btnWithdraw.disabled  = ! items.length || ! name || ! email || ! wEmail.checkValidity();
+	}
+
+	[ wName, wEmail, wNotes ].forEach( function ( input ) {
+		if ( input ) input.addEventListener( 'input', updateStatement );
+	} );
+
+	$$( '.sar-btn-back-to-orders' ).forEach( function ( btn ) {
+		btn.addEventListener( 'click', function () {
+			clearMsg( globalMsg );
+			showOrders();
+		} );
+	} );
+
+	if ( btnWithdraw ) {
+		btnWithdraw.addEventListener( 'click', function () {
+			clearMsg( globalMsg );
+			if ( ! state.selectedOrder ) return;
+
+			var data = {
+				session_token: state.sessionToken,
+				order_id:      String( state.selectedOrder.id ),
+				items_json:    JSON.stringify( collectWithdrawalItems().map( function ( it ) {
+					return { item_id: it.item_id, qty: it.qty };
+				} ) ),
+				name:          wName.value.trim(),
+				email:         wEmail.value.trim(),
+				notes:         wNotes.value.trim(),
+			};
+
+			ajax( acts.withdraw, data,
+				showWithdrawalSuccess,
+				function ( msg ) { showMsg( globalMsg, msg, 'error' ); },
+				btnWithdraw
+			);
+		} );
+	}
+
+	function showWithdrawalSuccess( data ) {
+		var title   = $( '#sar-success-title' );
+		var msg     = $( '#sar-success-msg' );
+		var details = $( '#sar-success-details' );
+
+		if ( title ) title.textContent = t( 'withdrawalSuccessTitle' );
+		if ( msg ) msg.textContent = fmt( t( 'confirmationSentTo' ), [ data.email ] );
+
+		if ( details ) {
+			details.innerHTML =
+				row( t( 'requestNumber' ), data.request_number ) +
+				row( t( 'submittedAt' ), data.submitted_at ) +
+				( data.instructions
+					? '<div class="sar-success-instructions">' +
+						'<strong>' + escHtml( t( 'returnInstructions' ) ) + '</strong>' +
+						'<p>' + escHtml( data.instructions ).replace( /\r?\n/g, '<br>' ) + '</p>' +
+					'</div>'
+					: '' );
+			details.hidden = false;
+		}
+
+		showSuccess();
+	}
+
 	// ── Utilities ─────────────────────────────────────────────────────────────
 
 	function escHtml( str ) {
@@ -728,61 +1120,26 @@
 		return String( str ).replace( /"/g, '&quot;' );
 	}
 
-	// ── WC Session (logged-in + ?order_id) ───────────────────────────────────
+	function t( key ) {
+		return i18n[ key ] || '';
+	}
 
-	function initWcSession( orderId ) {
-		// Show a loading placeholder while we fetch the session.
-		var phaseEmail = phases.email;
-		if ( phaseEmail ) {
-			phaseEmail.innerHTML =
-				'<div class="sar-card" style="text-align:center;padding:32px 20px;">' +
-				'<span class="sar-btn-spinner" style="display:inline-block;margin-right:8px;"></span>' +
-				escHtml( i18n.loadingOrder || 'Wczytywanie zamówienia…' ) +
-				'</div>';
-		}
-		showStep( 1 );
-		showPhase( 'email' );
-
-		ajax(
-			acts.wcSession,
-			{ order_id: String( orderId ) },
-			function ( data ) {
-				state.sessionToken = data.sessionToken;
-				state.email        = data.email || '';
-				state.orders       = data.orders || [];
-
-				var found = state.orders.find( function ( o ) { return o.id === orderId; } );
-				if ( found ) {
-					state.selectedOrder = found;
-					renderProducts( found );
-					updateWithdrawalAlert( found );
-					var lbl = $( '#sar-order-number-label' );
-					if ( lbl ) lbl.textContent = '#' + found.number;
-					showStep( 2 );
-				} else {
-					// Order not in eligible list — show normal flow.
-					showMsg( globalMsg, i18n.errorGeneric || 'Błąd.', 'error' );
-					showStep( 1 );
-					showPhase( 'email' );
-				}
-			},
-			function ( msg ) {
-				// On error fall back to normal email verification.
-				showMsg( globalMsg, msg, 'error' );
-				showStep( 1 );
-				showPhase( 'email' );
-			}
-		);
+	// sprintf-style %s / %d / %1$s placeholders; values are inserted verbatim (escape at output).
+	function fmt( tpl, args ) {
+		var i = 0;
+		return String( tpl || '' ).replace( /%(?:(\d+)\$)?[sd]/g, function ( m, n ) {
+			var v = n ? args[ n - 1 ] : args[ i++ ];
+			return v === undefined || v === null ? '' : String( v );
+		} );
 	}
 
 	// ── Init ──────────────────────────────────────────────────────────────────
 
-	var initPreselectId = parseInt( wizard.dataset.preselectOrder || '0', 10 );
-	if ( initPreselectId && cfg.isLoggedIn === 'yes' && acts.wcSession ) {
-		initWcSession( initPreselectId );
+	if ( withdrawalEnabled && ! cfg.preselectMode ) {
+		showStep( 'mode' );
 	} else {
-		showStep( 1 );
-		showPhase( 'email' );
+		state.mode = withdrawalEnabled && cfg.preselectMode === 'withdrawal' ? 'withdrawal' : 'complaint';
+		identify();
 	}
 
 } )();

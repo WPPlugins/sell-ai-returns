@@ -4,7 +4,7 @@ Tags: woocommerce, zwroty, reklamacje, rękojmia, sklep
 Requires at least: 6.4
 Tested up to: 7.1
 Requires PHP: 8.1
-Stable tag: 1.6.1
+Stable tag: 1.7.1
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -16,7 +16,9 @@ Zwroty i reklamacje w WooCommerce: odstąpienie od umowy, rękojmia i ustawowe t
 
 = Funkcje w wersji darmowej =
 
-* Formularz zgłoszenia zwrotu lub reklamacji dla klienta
+* **Odstąpienie od umowy online** — klient odstępuje bez podawania przyczyny: wybiera produkty, potwierdza oświadczenie przyciskiem „Potwierdź odstąpienie” i od razu dostaje e-mail z treścią oświadczenia oraz datą i godziną jego złożenia
+* Przycisk odstąpienia w Moim koncie, link w e-mailach zamówienia i na stronie podziękowania (działa także dla klientów bez konta, bez logowania), shortcode `[sellai_withdrawal_link]` do stopki lub menu
+* Formularz reklamacji i innych zgłoszeń (wada, uszkodzenie, pomyłka) ze zdjęciami
 * Panel administracyjny do zarządzania i rozpatrywania zgłoszeń
 * Automatyczne powiadomienia e-mail (klient i sprzedawca)
 * Śledzenie statusów z możliwością dostosowania
@@ -45,6 +47,14 @@ Przejdź na **Sell.AI Returns Pro**, aby uzyskać funkcje oparte na sztucznej in
 
 == Frequently Asked Questions ==
 
+= Czy wtyczka ma funkcję odstąpienia od umowy online? =
+
+Tak. Klient może odstąpić od umowy bez podawania przyczyny: z przycisku w Moim koncie, z linku w e-mailu z zamówieniem lub na stronie podziękowania (także bez konta), albo wpisując numer zamówienia i adres e-mail. Po kliknięciu „Potwierdź odstąpienie” otrzymuje potwierdzenie z treścią oświadczenia oraz datą i godziną. Funkcja ma pomóc sklepom obsłużyć wymogi art. 11a dyrektywy 2011/83/UE (wprowadzonego dyrektywą UE 2023/2673) — przed uznaniem konfiguracji sklepu za zgodną z przepisami skonsultuj ją z prawnikiem.
+
+= Jak dodać link do odstąpienia od umowy w stopce lub menu? =
+
+Wstaw shortcode `[sellai_withdrawal_link]` (np. w bloku „Shortcode” w stopce). Własny napis: `[sellai_withdrawal_link label="Odstąpienie od umowy"]`. Wcześniej wybierz stronę z formularzem w Zwroty → Ustawienia → Wygląd formularza.
+
 = Na jakich przepisach opiera się wtyczka? =
 
 Wtyczka obsługuje odstąpienie od umowy zawartej na odległość (art. 27 ustawy o prawach konsumenta) wraz z wyjątkami z art. 38, reklamacje z tytułu rękojmi (art. 556 i nast. Kodeksu cywilnego) oraz 14-dniowy termin na odpowiedź na reklamację. Wtyczka nie zastępuje porady prawnej — regulamin i procedury sklepu warto skonsultować z prawnikiem.
@@ -69,8 +79,21 @@ Tak. Każda witryna w sieci ma własne zgłoszenia i ustawienia; tabele tworzą 
 
 == Changelog ==
 
-= 1.6.1 =
+= 1.7.1 =
+* Poprawka: w formularzu zgłoszenia pole „Powód dla tego produktu” pokazuje się tylko przy zaznaczonych produktach (wcześniej było widoczne przy wszystkich produktach zamówienia).
+
+= 1.7.0 =
+* Nowość: odstąpienie od umowy online. Formularz zaczyna się od wyboru „Odstąpienie od umowy” albo „Reklamacja lub inny problem”. Odstąpienie nie wymaga podania przyczyny ani opisu: klient wybiera produkty (także częściowo), widzi treść oświadczenia i zatwierdza je przyciskiem „Potwierdź odstąpienie”.
+* Nowość: przycisk w Moim koncie (napis konfigurowalny), link z kluczem zamówienia w e-mailach WooCommerce i na stronie podziękowania — klient bez konta trafia od razu do oświadczenia dla swojego zamówienia, bez logowania i bez kodu. Klienci bez linku podają numer zamówienia i adres e-mail (kod z e-maila opcjonalnie).
+* Nowość: osobne e-maile dla odstąpienia — potwierdzenie dla klienta z pełną treścią oświadczenia, datą i godziną, instrukcją odesłania towaru i zasadami zwrotu płatności oraz powiadomienie dla sklepu z terminem zwrotu płatności. Podgląd obu w ustawieniach.
+* Nowość: ustawienia w zakładce Prawo konsumenckie — włączenie funkcji, napis przycisku, miejsca wyświetlania, okres dostępności (domyślnie 30 dni po zrealizowaniu zamówienia), instrukcja odesłania towaru. Shortcode `[sellai_withdrawal_link]`.
+* Panel: filtr „Odstąpienia od umowy”, termin „Zwrot płatności do” i treść oświadczenia w szczegółach zgłoszenia.
+* Wyjątki z art. 38 działają dla pojedynczych produktów (klient może odstąpić od pozostałych) i dla wariantów produktów.
+* Zalogowani klienci nie muszą już podawać kodu z e-maila; zgłoszenie jest zawsze przypisane do konta właściciela zamówienia.
+* Potwierdzenie odstąpienia trafia zawsze także na adres e-mail z zamówienia, nawet jeśli w oświadczeniu podano inny adres.
+* Funkcja odstąpienia jest domyślnie włączona — po aktualizacji panel pokazuje jednorazową informację z linkiem do ustawień. Można ją wyłączyć w Zwroty → Ustawienia → Prawo konsumenckie; wtedy przyciski działają jak w wersji 1.6.0.
 * Poprawka: nad listą zgłoszeń widać zakładki „Wszystkie | Kosz” — zgłoszenia przeniesione do kosza można znów przeglądać, przywracać i trwale usuwać (zakładki nie wyświetlały się od wersji 1.4.0).
+* Poprawki: reklamacje przyjmowane tylko dla zamówień o dozwolonym statusie (sprawdzane także po stronie serwera); zwroty pieniędzy wykonane w WooCommerce pomniejszają ilość możliwą do odstąpienia; lista zamówień w formularzu obejmuje faktycznie ostatnie 2 lata.
 
 = 1.6.0 =
 * Bezpieczeństwo: zalogowany klient widzi w formularzu wyłącznie zamówienia złożone ze swojego konta (wcześniej także zamówienia innych osób z tym samym adresem e-mail rozliczeniowym).

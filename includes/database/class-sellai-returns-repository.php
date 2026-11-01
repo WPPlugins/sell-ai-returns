@@ -724,6 +724,7 @@ class SellAI_Returns_Repository {
 		$args = wp_parse_args( $args, [
 			'status'       => '',
 			'request_type' => '',
+			'legal_basis'  => '',
 			'customer_id'  => 0,
 			'order_id'     => 0,
 			'search'       => '',
@@ -756,6 +757,11 @@ class SellAI_Returns_Repository {
 		if ( ! empty( $args['request_type'] ) ) {
 			$where[]  = 'request_type = %s';
 			$values[] = $args['request_type'];
+		}
+
+		if ( ! empty( $args['legal_basis'] ) ) {
+			$where[]  = 'legal_basis = %s';
+			$values[] = $args['legal_basis'];
 		}
 
 		if ( ! empty( $args['customer_id'] ) ) {

@@ -4,11 +4,23 @@
  *
  * Shortcode: [sellai_returns_form]
  *
- * Flow:
- *  Step 1 — Email → send OTP → enter code → pick order
+ * When the withdrawal module is enabled the customer first chooses between
+ * withdrawal (odstąpienie od umowy) and a complaint; otherwise the complaint
+ * flow is used directly.
+ *
+ * Identification (both flows): order key from an email link, the logged-in
+ * account, order number + billing email (withdrawal, if allowed in settings)
+ * or email → one-time code.
+ *
+ * Complaint flow:
+ *  Step 1 — Identification → pick order
  *  Step 2 — Select products + per-product reason (legal basis is derived)
  *  Step 3 — Description + photo upload
  *  Step 4 — Summary + submit
+ *
+ * Withdrawal flow:
+ *  Step 1 — Identification → pick order
+ *  Step 2 — Statement (name, email, items, notes) + confirm
  *
  * @package SellAiReturns
  */
@@ -27,10 +39,17 @@ class SellAI_Returns_Form {
 	const NONCE_ACTION = 'sellai_returns_wizard';
 	const NONCE_FIELD  = 'sellai_returns_nonce';
 
-	const AJAX_SEND_CODE   = 'sellai_returns_send_code';
-	const AJAX_VERIFY_CODE = 'sellai_returns_verify_code';
-	const AJAX_SUBMIT      = 'sellai_returns_submit';
-	const AJAX_WC_SESSION  = 'sellai_returns_wc_session';
+	const AJAX_SEND_CODE    = 'sellai_returns_send_code';
+	const AJAX_VERIFY_CODE  = 'sellai_returns_verify_code';
+	const AJAX_SUBMIT       = 'sellai_returns_submit';
+	const AJAX_WC_SESSION   = 'sellai_returns_wc_session';
+	const AJAX_KEY_SESSION  = 'sellai_returns_key_session';
+	const AJAX_ORDER_LOOKUP = 'sellai_returns_order_lookup';
+	const AJAX_WITHDRAW     = 'sellai_returns_withdraw';
+
+	// Verified wizard session (transient) — 30 minutes.
+	const SESSION_PREFIX = 'sellai_returns_session_';
+	const SESSION_TTL    = 1800;
 
 	// Max WC orders fetched per email (last 2 years).
 	const MAX_ORDERS = 20;
@@ -40,7 +59,16 @@ class SellAI_Returns_Form {
 	public static function init(): void {
 		add_shortcode( 'sellai_returns_form', [ __CLASS__, 'render_shortcode' ] );
 
-		foreach ( [ self::AJAX_SEND_CODE, self::AJAX_VERIFY_CODE, self::AJAX_SUBMIT ] as $action ) {
+		$public_actions = [
+			self::AJAX_SEND_CODE,
+			self::AJAX_VERIFY_CODE,
+			self::AJAX_SUBMIT,
+			self::AJAX_KEY_SESSION,
+			self::AJAX_ORDER_LOOKUP,
+			self::AJAX_WITHDRAW,
+		];
+
+		foreach ( $public_actions as $action ) {
 			add_action( 'wp_ajax_' . $action,        [ __CLASS__, 'dispatch_ajax' ] );
 			add_action( 'wp_ajax_nopriv_' . $action, [ __CLASS__, 'dispatch_ajax' ] );
 		}
@@ -86,15 +114,27 @@ class SellAI_Returns_Form {
 			true
 		);
 
+		// Branch preselected by the link that opened the form (email / My Account).
+		// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- read-only UI hint.
+		$preselect_mode = sanitize_key( wp_unslash( $_GET['mode'] ?? '' ) );
+
+		// Top-level scalars are cast to strings by wp_localize_script(), hence 'yes'/'no'.
 		wp_localize_script( 'sellai-returns-form', 'SellAiReturnsWizard', [
-			'ajaxUrl'    => admin_url( 'admin-ajax.php' ),
-			'nonce'      => wp_create_nonce( self::NONCE_ACTION ),
-			'isLoggedIn' => is_user_logged_in() ? 'yes' : 'no',
+			'ajaxUrl'           => admin_url( 'admin-ajax.php' ),
+			'nonce'             => wp_create_nonce( self::NONCE_ACTION ),
+			'isLoggedIn'        => is_user_logged_in() ? 'yes' : 'no',
+			'withdrawalEnabled' => SellAI_Returns_Withdrawal::is_enabled() ? 'yes' : 'no',
+			'guestCodeRequired' => SellAI_Returns_Withdrawal::guest_code_required() ? 'yes' : 'no',
+			// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- read-only UI preselection from an email link.
+			'preselectMode'     => in_array( $preselect_mode, [ 'withdrawal', 'complaint' ], true ) ? $preselect_mode : '',
 			'actions' => [
-				'sendCode'   => self::AJAX_SEND_CODE,
-				'verifyCode' => self::AJAX_VERIFY_CODE,
-				'submit'     => self::AJAX_SUBMIT,
-				'wcSession'  => self::AJAX_WC_SESSION,
+				'sendCode'    => self::AJAX_SEND_CODE,
+				'verifyCode'  => self::AJAX_VERIFY_CODE,
+				'submit'      => self::AJAX_SUBMIT,
+				'wcSession'   => self::AJAX_WC_SESSION,
+				'keySession'  => self::AJAX_KEY_SESSION,
+				'orderLookup' => self::AJAX_ORDER_LOOKUP,
+				'withdraw'    => self::AJAX_WITHDRAW,
 			],
 			'i18n' => [
 				'sending'        => __( 'Wysyłanie…', 'sell-ai-returns' ),
@@ -104,7 +144,6 @@ class SellAI_Returns_Form {
 				'noProducts'     => __( 'Wybierz co najmniej jeden produkt.', 'sell-ai-returns' ),
 				'noReason'       => __( 'Wybierz powód zwrotu dla każdego zaznaczonego produktu.', 'sell-ai-returns' ),
 				'noDescription'  => __( 'Napisz opis zgłoszenia.', 'sell-ai-returns' ),
-				'loadingOrder'   => __( 'Wczytywanie zamówienia…', 'sell-ai-returns' ),
 				'daysAgo'        => __( 'dni temu', 'sell-ai-returns' ),
 				/* translators: %d: number of days since the order was placed */
 				'eligibleAlert'  => __( 'Twoje zamówienie ma %d dni — możesz skorzystać z prawa odstąpienia od umowy bez podawania przyczyny (14-dniowy termin).',  'sell-ai-returns' ),
@@ -151,6 +190,30 @@ class SellAI_Returns_Form {
 				'summaryPhotos'                 => __( 'Zdjęcia', 'sell-ai-returns' ),
 				/* translators: %d: number of attached files */
 				'filesCount'                    => __( '%d plik(i)', 'sell-ai-returns' ),
+
+				'withdrawalStepNames' => [
+					__( 'Zamówienie', 'sell-ai-returns' ),
+					__( 'Oświadczenie', 'sell-ai-returns' ),
+				],
+				'nextProducts'           => __( 'Dalej: Produkty →', 'sell-ai-returns' ),
+				'nextStatement'          => __( 'Dalej: Oświadczenie →', 'sell-ai-returns' ),
+				'noOrders'               => __( 'Nie znaleziono zamówień, których może dotyczyć zgłoszenie.', 'sell-ai-returns' ),
+				'lookupMissing'          => __( 'Podaj numer zamówienia i adres e-mail.', 'sell-ai-returns' ),
+				'withdrawalOpenBadge'    => __( 'Możliwe odstąpienie od umowy', 'sell-ai-returns' ),
+				'withdrawalHint'         => __( 'Chcesz zrezygnować z zakupu bez podawania przyczyny?', 'sell-ai-returns' ),
+				'withdrawalHintLink'     => __( 'Odstąp od umowy →', 'sell-ai-returns' ),
+				/* translators: 1: order number, 2: order date */
+				'orderHeading'           => __( 'Zamówienie nr %1$s z dnia %2$s', 'sell-ai-returns' ),
+				'exemptVirtual'          => __( 'Produkt cyfrowy — odstąpienie nie przysługuje (art. 38 pkt 13)', 'sell-ai-returns' ),
+				'exemptOther'            => __( 'Produkt wyłączony z prawa odstąpienia (art. 38)', 'sell-ai-returns' ),
+				'alreadyWithdrawn'       => __( 'Już objęte złożonym oświadczeniem', 'sell-ai-returns' ),
+				'statement'              => self::statement_templates(),
+				'withdrawalSuccessTitle' => __( 'Oświadczenie o odstąpieniu od umowy zostało przyjęte', 'sell-ai-returns' ),
+				'requestNumber'          => __( 'Numer zgłoszenia', 'sell-ai-returns' ),
+				'submittedAt'            => __( 'Data i godzina złożenia', 'sell-ai-returns' ),
+				/* translators: %s: email address */
+				'confirmationSentTo'     => __( 'Potwierdzenie wysłaliśmy na: %s', 'sell-ai-returns' ),
+				'returnInstructions'     => __( 'Instrukcja odesłania towaru', 'sell-ai-returns' ),
 			],
 			'currencySymbol'   => html_entity_decode( get_woocommerce_currency_symbol(), ENT_QUOTES, 'UTF-8' ),
 			'currencyPos'      => get_option( 'woocommerce_currency_pos', 'right' ),
@@ -167,11 +230,14 @@ class SellAI_Returns_Form {
 		$action = sanitize_key( wp_unslash( $_REQUEST['action'] ?? '' ) );
 
 		match ( $action ) {
-			self::AJAX_SEND_CODE   => self::handle_send_code(),
-			self::AJAX_VERIFY_CODE => self::handle_verify_code(),
-			self::AJAX_SUBMIT      => self::handle_submit(),
-			self::AJAX_WC_SESSION  => self::handle_wc_session(),
-			default                => wp_send_json_error( [ 'message' => __( 'Nieznana akcja.', 'sell-ai-returns' ) ], 400 ),
+			self::AJAX_SEND_CODE    => self::handle_send_code(),
+			self::AJAX_VERIFY_CODE  => self::handle_verify_code(),
+			self::AJAX_SUBMIT       => self::handle_submit(),
+			self::AJAX_WC_SESSION   => self::handle_wc_session(),
+			self::AJAX_KEY_SESSION  => self::handle_key_session(),
+			self::AJAX_ORDER_LOOKUP => self::handle_order_lookup(),
+			self::AJAX_WITHDRAW     => self::handle_withdraw(),
+			default                 => wp_send_json_error( [ 'message' => __( 'Nieznana akcja.', 'sell-ai-returns' ) ], 400 ),
 		};
 	}
 
@@ -244,24 +310,13 @@ class SellAI_Returns_Form {
 			);
 		}
 
-		// Store verified session (30 min).
-		$session_token = wp_generate_password( 40, false );
-		set_transient(
-			'sellai_returns_session_' . $session_token,
-			[
-				'email'     => $email,
-				'order_ids' => array_column( $orders, 'id' ),
-			],
-			1800
-		);
-
 		wp_send_json_success( [
-			'sessionToken' => $session_token,
+			'sessionToken' => self::create_session( $email, array_column( $orders, 'id' ) ),
 			'orders'       => $orders,
 		] );
 	}
 
-	// ── Handler: WC session (logged-in, order_id from URL) ───────────────────
+	// ── Handler: WC session (logged-in; one order from URL or the whole account) ─
 
 	private static function handle_wc_session(): void {
 		self::verify_nonce();
@@ -273,54 +328,115 @@ class SellAI_Returns_Form {
 			);
 		}
 
+		$customer_id = get_current_user_id();
+		$email       = wp_get_current_user()->user_email;
+
 		// phpcs:ignore WordPress.Security.NonceVerification
 		$order_id = absint( $_POST['order_id'] ?? 0 );
-		if ( ! $order_id ) {
-			wp_send_json_error(
-				[ 'message' => __( 'Brak identyfikatora zamówienia.', 'sell-ai-returns' ) ],
-				422
-			);
-		}
+		if ( $order_id ) {
+			$order = wc_get_order( $order_id );
+			if ( ! $order instanceof WC_Order ) {
+				wp_send_json_error(
+					[ 'message' => __( 'Zamówienie nie zostało znalezione.', 'sell-ai-returns' ) ],
+					404
+				);
+			}
 
-		$order = wc_get_order( $order_id );
-		if ( ! $order ) {
-			wp_send_json_error(
-				[ 'message' => __( 'Zamówienie nie zostało znalezione.', 'sell-ai-returns' ) ],
-				404
-			);
-		}
+			// Verify the order belongs to the current user.
+			if ( (int) $order->get_customer_id() !== $customer_id ) {
+				wp_send_json_error(
+					[ 'message' => __( 'To zamówienie nie należy do Twojego konta.', 'sell-ai-returns' ) ],
+					403
+				);
+			}
 
-		// Verify the order belongs to the current user.
-		if ( (int) $order->get_customer_id() !== get_current_user_id() ) {
-			wp_send_json_error(
-				[ 'message' => __( 'To zamówienie nie należy do Twojego konta.', 'sell-ai-returns' ) ],
-				403
-			);
+			$email = $order->get_billing_email();
 		}
 
 		// Only orders placed from this account. Billing emails are never verified by
 		// WooCommerce, so they must not be used to pull in other customers' orders;
 		// guest orders go through the email-code flow instead.
-		$customer_id = get_current_user_id();
-		$email       = $order->get_billing_email();
-		$orders      = self::get_orders_for_customer( $customer_id );
-
-		$session_token = wp_generate_password( 40, false );
-		set_transient(
-			'sellai_returns_session_' . $session_token,
-			[
-				'email'       => $email,
-				'customer_id' => $customer_id,
-				'order_ids'   => array_column( $orders, 'id' ),
-			],
-			1800
-		);
+		$orders = self::get_orders_for_customer( $customer_id );
+		if ( empty( $orders ) ) {
+			wp_send_json_error(
+				[ 'message' => __( 'Nie znaleziono zamówień powiązanych z Twoim kontem.', 'sell-ai-returns' ) ],
+				404
+			);
+		}
 
 		wp_send_json_success( [
-			'sessionToken' => $session_token,
+			'sessionToken' => self::create_session( $email, array_column( $orders, 'id' ), $customer_id ),
 			'email'        => $email,
 			'orders'       => $orders,
 		] );
+	}
+
+	// ── Handler: order key from an email link (?order_id=N&key=wc_order_…) ────
+
+	private static function handle_key_session(): void {
+		self::verify_nonce();
+
+		// phpcs:disable WordPress.Security.NonceVerification.Missing -- nonce verified above via verify_nonce().
+		$order_id = absint( $_POST['order_id'] ?? 0 );
+		$key      = SellAI_Returns_Form_Validator::sanitize_order_key( sanitize_text_field( wp_unslash( $_POST['key'] ?? '' ) ) );
+		// phpcs:enable
+
+		$order = $order_id && SellAI_Returns_Withdrawal::is_enabled() ? wc_get_order( $order_id ) : false;
+		if ( ! $order instanceof WC_Order || ! SellAI_Returns_Form_Validator::order_key_matches( $order->get_order_key(), $key ) ) {
+			wp_send_json_error(
+				[ 'message' => __( 'Link do zamówienia jest nieprawidłowy lub nieaktualny.', 'sell-ai-returns' ) ],
+				403
+			);
+		}
+
+		self::send_single_order_session( $order );
+	}
+
+	// ── Handler: order number + billing email (withdrawal, guests) ────────────
+
+	private static function handle_order_lookup(): void {
+		self::verify_nonce();
+
+		if ( ! SellAI_Returns_Withdrawal::is_enabled() || SellAI_Returns_Withdrawal::guest_code_required() ) {
+			wp_send_json_error(
+				[ 'message' => __( 'Ta metoda weryfikacji nie jest dostępna.', 'sell-ai-returns' ) ],
+				403
+			);
+		}
+
+		// phpcs:disable WordPress.Security.NonceVerification.Missing -- nonce verified above via verify_nonce().
+		$number = ltrim( trim( sanitize_text_field( wp_unslash( $_POST['order_number'] ?? '' ) ) ), '#' );
+		$email  = sanitize_email( wp_unslash( $_POST['email'] ?? '' ) );
+		// phpcs:enable
+
+		if ( $number === '' ) {
+			wp_send_json_error( [ 'message' => __( 'Podaj numer zamówienia.', 'sell-ai-returns' ), 'field' => 'order_number' ], 422 );
+		}
+
+		$email_err = SellAI_Returns_Form_Validator::validate_email( $email );
+		if ( $email_err ) {
+			wp_send_json_error( [ 'message' => $email_err, 'field' => 'email' ], 422 );
+		}
+
+		if ( self::ip_rate_limited() ) {
+			wp_send_json_error(
+				[ 'message' => __( 'Zbyt wiele prób. Odczekaj godzinę i spróbuj ponownie.', 'sell-ai-returns' ) ],
+				429
+			);
+		}
+
+		// One message for every mismatch, so the form does not reveal which order numbers exist.
+		$order = self::find_order_by_number( $number );
+		if ( ! $order
+			|| ! in_array( 'wc-' . $order->get_status(), self::order_statuses(), true )
+			|| ! SellAI_Returns_Form_Validator::emails_match( $order->get_billing_email(), $email ) ) {
+			wp_send_json_error(
+				[ 'message' => __( 'Nie znaleziono zamówienia o tym numerze dla podanego adresu e-mail.', 'sell-ai-returns' ) ],
+				404
+			);
+		}
+
+		self::send_single_order_session( $order );
 	}
 
 	// ── Handler: final submit ─────────────────────────────────────────────────
@@ -332,38 +448,17 @@ class SellAI_Returns_Form {
 		$data = SellAI_Returns_Form_Validator::sanitize_submission( $_POST );
 		// phpcs:enable
 
-		// Verify session.
-		$session = get_transient( 'sellai_returns_session_' . $data['session_token'] );
-		if ( ! $session || empty( $session['email'] ) ) {
-			wp_send_json_error(
-				[ 'message' => __( 'Sesja wygasła. Zacznij od nowa i zweryfikuj adres e-mail.', 'sell-ai-returns' ) ],
-				403
-			);
-		}
+		$order = self::load_session_order( $data['session_token'], $data['order_id'] );
 
-		$verified_email  = (string) $session['email'];
-		$valid_order_ids = array_map( 'intval', (array) $session['order_ids'] );
+		// The wizard only offers eligible orders; enforce it for crafted requests too.
+		if ( ! in_array( 'wc-' . $order->get_status(), self::complaint_statuses(), true ) ) {
+			wp_send_json_error( [ 'message' => __( 'Dla zamówienia o tym statusie nie można złożyć reklamacji.', 'sell-ai-returns' ) ], 422 );
+		}
 
 		// Validate fields.
-		$errors = SellAI_Returns_Form_Validator::validate_submission( $data, $valid_order_ids );
+		$errors = SellAI_Returns_Form_Validator::validate_submission( $data );
 		if ( ! empty( $errors ) ) {
 			wp_send_json_error( [ 'message' => reset( $errors ), 'errors' => $errors ], 422 );
-		}
-
-		// Load the selected order (already checked against the session's order IDs).
-		$order = wc_get_order( $data['order_id'] );
-		if ( ! $order ) {
-			wp_send_json_error( [ 'message' => __( 'Zamówienie nie zostało znalezione.', 'sell-ai-returns' ) ], 422 );
-		}
-
-		// Verify ownership: account sessions by customer ID, email-code sessions by billing email.
-		$session_customer_id = (int) ( $session['customer_id'] ?? 0 );
-		if ( $session_customer_id > 0 ) {
-			if ( $session_customer_id !== get_current_user_id() || (int) $order->get_customer_id() !== $session_customer_id ) {
-				wp_send_json_error( [ 'message' => __( 'To zamówienie nie należy do Twojego konta.', 'sell-ai-returns' ) ], 403 );
-			}
-		} elseif ( strtolower( $order->get_billing_email() ) !== strtolower( $verified_email ) ) {
-			wp_send_json_error( [ 'message' => __( 'To zamówienie nie należy do podanego adresu e-mail.', 'sell-ai-returns' ) ], 422 );
 		}
 
 		// Rebuild the product list from the order — the client only chooses
@@ -375,12 +470,20 @@ class SellAI_Returns_Form {
 
 		$reasons = array_column( $products, 'reason' );
 
-		// Block withdrawal (art. 38 UPC) when a "mind_change" (odstąpienie) reason is
-		// used on an order that contains products exempt from the right of withdrawal.
-		if ( in_array( 'mind_change', $reasons, true ) && self::get_withdrawal_block_reason( $order ) !== '' ) {
-			wp_send_json_error( [
-				'message' => __( 'Prawo odstąpienia od umowy nie przysługuje dla tego zamówienia — zawiera produkty wyłączone na podstawie art. 38 ustawy o prawach konsumenta. Wybierz inny powód (np. reklamację jakościową).', 'sell-ai-returns' ),
-			], 422 );
+		if ( in_array( 'mind_change', $reasons, true ) ) {
+			// With the withdrawal module on, withdrawal has its own statement flow (handle_withdraw()).
+			if ( SellAI_Returns_Withdrawal::is_enabled() ) {
+				wp_send_json_error( [
+					'message' => __( 'Aby odstąpić od umowy, wybierz „Odstąpienie od umowy” na początku formularza.', 'sell-ai-returns' ),
+				], 422 );
+			}
+
+			// Block withdrawal (art. 38 UPC) on an order that contains products exempt from it.
+			if ( self::get_withdrawal_block_reason( $order ) !== '' ) {
+				wp_send_json_error( [
+					'message' => __( 'Prawo odstąpienia od umowy nie przysługuje dla tego zamówienia — zawiera produkty wyłączone na podstawie art. 38 ustawy o prawach konsumenta. Wybierz inny powód (np. reklamację jakościową).', 'sell-ai-returns' ),
+				], 422 );
+			}
 		}
 
 		// Validate attachments.
@@ -396,19 +499,11 @@ class SellAI_Returns_Form {
 		// Derive request_type + legal_basis from per-product reasons (mixed → BASIS_MIXED).
 		$fields = SellAI_Returns_Request::reasons_to_fields( $reasons );
 
-		// Resolve customer identity.
-		$customer_id    = 0;
+		// The request belongs to the order's account (0 for guest orders), never to
+		// whoever happens to be logged in — an order key link can be opened by anyone.
+		$customer_id    = (int) $order->get_customer_id();
 		$customer_name  = trim( $order->get_billing_first_name() . ' ' . $order->get_billing_last_name() );
 		$customer_email = $order->get_billing_email();
-
-		if ( is_user_logged_in() ) {
-			$user        = wp_get_current_user();
-			$customer_id = (int) $user->ID;
-		}
-
-		// Legal deadline: 14 days from submission.
-		$deadline_at = ( new DateTimeImmutable( '+14 days', new DateTimeZone( 'UTC' ) ) )
-			->format( 'Y-m-d H:i:s' );
 
 		do_action( 'sellai_returns_before_request_created', $data );
 
@@ -421,7 +516,7 @@ class SellAI_Returns_Form {
 			'customer_email'  => $customer_email,
 			'description'     => $data['description'],
 			'products_json'   => wp_json_encode( $products, JSON_UNESCAPED_UNICODE ),
-			'deadline_at'     => $deadline_at,
+			'deadline_at'     => self::legal_deadline(),
 		] );
 
 		if ( ! $request_id ) {
@@ -449,12 +544,254 @@ class SellAI_Returns_Form {
 		}
 
 		// Invalidate session after successful submit.
-		delete_transient( 'sellai_returns_session_' . $data['session_token'] );
+		delete_transient( self::SESSION_PREFIX . $data['session_token'] );
 
 		wp_send_json_success( [
 			'message'    => __( 'Zgłoszenie zostało wysłane. Za chwilę otrzymasz e-mail z potwierdzeniem.', 'sell-ai-returns' ),
 			'request_id' => $request_id,
 		] );
+	}
+
+	// ── Handler: withdrawal statement ─────────────────────────────────────────
+
+	private static function handle_withdraw(): void {
+		self::verify_nonce();
+
+		// phpcs:ignore WordPress.Security.NonceVerification.Missing -- nonce verified above via verify_nonce().
+		$data  = SellAI_Returns_Form_Validator::sanitize_withdrawal( $_POST );
+		$order = self::load_session_order( $data['session_token'], $data['order_id'] );
+
+		if ( ! SellAI_Returns_Withdrawal::is_enabled() || ! SellAI_Returns_Withdrawal::in_window( $order ) ) {
+			wp_send_json_error( [ 'message' => __( 'Dla tego zamówienia odstąpienie od umowy nie jest już dostępne.', 'sell-ai-returns' ) ], 422 );
+		}
+
+		$errors = SellAI_Returns_Form_Validator::validate_withdrawal( $data );
+		if ( ! empty( $errors ) ) {
+			wp_send_json_error( [ 'message' => reset( $errors ), 'errors' => $errors ], 422 );
+		}
+
+		// One statement per order at a time, so two parallel submits cannot both pass
+		// the quantity check below.
+		self::lock_order( $order->get_id() );
+
+		// Quantities are checked against what earlier statements left, so a repeated
+		// submit for the same items fails here.
+		$items = SellAI_Returns_Form_Validator::validate_withdrawal_items(
+			(array) json_decode( $data['items_json'], true ),
+			SellAI_Returns_Withdrawal::withdrawable_items( $order )
+		);
+		if ( $items === null ) {
+			wp_send_json_error( [ 'message' => __( 'Wybrane produkty są już objęte oświadczeniem albo nie podlegają odstąpieniu.', 'sell-ai-returns' ) ], 422 );
+		}
+
+		$selected = [];
+		foreach ( $items as $item_id => $qty ) {
+			$selected[] = [ 'item_id' => $item_id, 'qty_selected' => $qty, 'reason' => 'mind_change' ];
+		}
+
+		$products = self::build_products( $order, $selected );
+		if ( empty( $products ) ) {
+			wp_send_json_error( [ 'message' => __( 'Wybrano produkt spoza tego zamówienia.', 'sell-ai-returns' ) ], 422 );
+		}
+
+		$statement = self::withdrawal_statement(
+			$data['name'],
+			$products,
+			(string) $order->get_order_number(),
+			self::order_date( $order ),
+			$data['notes']
+		);
+
+		// Same keys as handle_submit() passes, for listeners of the shared hook.
+		$hook_data = [
+			'session_token' => $data['session_token'],
+			'order_id'      => $order->get_id(),
+			'products_json' => wp_json_encode( $selected ),
+			'description'   => $statement,
+		];
+
+		do_action( 'sellai_returns_before_request_created', $hook_data );
+
+		$request_id = SellAI_Returns_Repository::insert( [
+			'order_id'       => $order->get_id(),
+			'customer_id'    => (int) $order->get_customer_id(),
+			'request_type'   => SellAI_Returns_Request::TYPE_RETURN,
+			'legal_basis'    => SellAI_Returns_Request::BASIS_WITHDRAWAL,
+			'customer_name'  => $data['name'],
+			'customer_email' => $data['email'],
+			'description'    => $statement,
+			'products_json'  => wp_json_encode( $products, JSON_UNESCAPED_UNICODE ),
+			'deadline_at'    => self::legal_deadline(),
+		] );
+
+		if ( ! $request_id ) {
+			wp_send_json_error( [ 'message' => __( 'Nie udało się zapisać zgłoszenia. Spróbuj ponownie.', 'sell-ai-returns' ) ], 500 );
+		}
+
+		SellAI_Returns_Repository::log_status_change(
+			$request_id,
+			'',
+			SellAI_Returns_Request::STATUS_PENDING,
+			0,
+			__( 'Oświadczenie o odstąpieniu złożone przez formularz', 'sell-ai-returns' )
+		);
+
+		$request = SellAI_Returns_Repository::get( $request_id );
+		if ( $request ) {
+			SellAI_Returns_Mailer::send_customer_confirmation( $request );
+			SellAI_Returns_Mailer::send_merchant_notification( $request );
+			do_action( 'sellai_returns_after_request_created', $request_id, $request );
+		}
+
+		delete_transient( self::SESSION_PREFIX . $data['session_token'] );
+
+		$submitted = $request ? $request->created_at->getTimestamp() : time();
+
+		wp_send_json_success( [
+			'message'        => __( 'Oświadczenie o odstąpieniu od umowy zostało przyjęte.', 'sell-ai-returns' ),
+			'request_id'     => $request_id,
+			'request_number' => $request ? $request->get_formatted_number() : (string) $request_id,
+			'submitted_at'   => wp_date( 'd.m.Y H:i', $submitted, wp_timezone() ),
+			'email'          => $data['email'],
+			'instructions'   => SellAI_Returns_Withdrawal::return_instructions(),
+		] );
+	}
+
+	/**
+	 * Take a per-order MySQL named lock or reject the request. GET_LOCK is atomic
+	 * and released automatically when the request's database connection closes,
+	 * so a crashed request can never leave the order locked.
+	 */
+	private static function lock_order( int $order_id ): void {
+		global $wpdb;
+
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- named lock, not a data query.
+		$locked = $wpdb->get_var( $wpdb->prepare( 'SELECT GET_LOCK(%s, 0)', $wpdb->prefix . 'sellai_withdraw_' . $order_id ) );
+
+		if ( (string) $locked !== '1' ) {
+			wp_send_json_error( [ 'message' => __( 'Oświadczenie dla tego zamówienia jest właśnie zapisywane. Odśwież stronę za chwilę.', 'sell-ai-returns' ) ], 409 );
+		}
+	}
+
+	// ── Session helpers ───────────────────────────────────────────────────────
+
+	/**
+	 * Store a verified wizard session and return its token.
+	 *
+	 * @param int[] $order_ids  Orders the customer may file a request for.
+	 * @param int   $customer_id  Set for account sessions: ownership is then checked by customer ID.
+	 */
+	private static function create_session( string $email, array $order_ids, int $customer_id = 0 ): string {
+		$session = [
+			'email'     => $email,
+			'order_ids' => array_map( 'intval', $order_ids ),
+		];
+		if ( $customer_id > 0 ) {
+			$session['customer_id'] = $customer_id;
+		}
+
+		$token = wp_generate_password( 40, false );
+		set_transient( self::SESSION_PREFIX . $token, $session, self::SESSION_TTL );
+
+		return $token;
+	}
+
+	/**
+	 * Respond with a session limited to one order (order key link or order lookup).
+	 */
+	private static function send_single_order_session( WC_Order $order ): void {
+		$email       = $order->get_billing_email();
+		$customer_id = (int) $order->get_customer_id();
+		$owns_order  = $customer_id > 0 && $customer_id === get_current_user_id();
+
+		wp_send_json_success( [
+			'sessionToken' => self::create_session( $email, [ $order->get_id() ], $owns_order ? $customer_id : 0 ),
+			'email'        => $email,
+			'orders'       => [ self::format_order( $order ) ],
+		] );
+	}
+
+	/**
+	 * Load the order a request is filed for and verify the session may use it.
+	 *
+	 * Sends a JSON error and exits when the session is missing, the order is not
+	 * part of it, or ownership no longer matches.
+	 */
+	private static function load_session_order( string $session_token, int $order_id ): WC_Order {
+		$session = $session_token !== '' ? get_transient( self::SESSION_PREFIX . $session_token ) : false;
+		if ( ! is_array( $session ) || empty( $session['email'] ) ) {
+			wp_send_json_error(
+				[ 'message' => __( 'Sesja wygasła. Zacznij od nowa i zweryfikuj adres e-mail.', 'sell-ai-returns' ) ],
+				403
+			);
+		}
+
+		if ( $order_id <= 0 || ! in_array( $order_id, array_map( 'intval', (array) ( $session['order_ids'] ?? [] ) ), true ) ) {
+			wp_send_json_error( [ 'message' => __( 'Nieprawidłowe zamówienie dla tej sesji weryfikacji.', 'sell-ai-returns' ) ], 422 );
+		}
+
+		$order = wc_get_order( $order_id );
+		if ( ! $order instanceof WC_Order ) {
+			wp_send_json_error( [ 'message' => __( 'Zamówienie nie zostało znalezione.', 'sell-ai-returns' ) ], 422 );
+		}
+
+		// Verify ownership: account sessions by customer ID, other sessions by billing email.
+		$session_customer_id = (int) ( $session['customer_id'] ?? 0 );
+		if ( $session_customer_id > 0 ) {
+			if ( $session_customer_id !== get_current_user_id() || (int) $order->get_customer_id() !== $session_customer_id ) {
+				wp_send_json_error( [ 'message' => __( 'To zamówienie nie należy do Twojego konta.', 'sell-ai-returns' ) ], 403 );
+			}
+		} elseif ( ! SellAI_Returns_Form_Validator::emails_match( $order->get_billing_email(), (string) $session['email'] ) ) {
+			wp_send_json_error( [ 'message' => __( 'To zamówienie nie należy do podanego adresu e-mail.', 'sell-ai-returns' ) ], 422 );
+		}
+
+		return $order;
+	}
+
+	// ── Withdrawal statement ──────────────────────────────────────────────────
+
+	/**
+	 * Translatable parts of the statement (model form, annex 2 to the Polish
+	 * consumer rights act), shared with the wizard's live preview.
+	 *
+	 * @return array<string, string>
+	 */
+	private static function statement_templates(): array {
+		return [
+			'title' => __( 'Oświadczenie o odstąpieniu od umowy', 'sell-ai-returns' ),
+			/* translators: %s: customer's full name */
+			'intro' => __( 'Ja, %s, niniejszym informuję o moim odstąpieniu od umowy sprzedaży następujących rzeczy:', 'sell-ai-returns' ),
+			/* translators: 1: product name, 2: quantity */
+			'line'  => __( '- %1$s × %2$d', 'sell-ai-returns' ),
+			/* translators: 1: order number, 2: order date */
+			'order' => __( 'Zamówienie nr %1$s z dnia %2$s.', 'sell-ai-returns' ),
+			/* translators: %s: customer's notes */
+			'notes' => __( 'Uwagi: %s', 'sell-ai-returns' ),
+		];
+	}
+
+	/**
+	 * Text of the withdrawal statement, stored as the request description.
+	 *
+	 * @param array<int, array<string, mixed>> $products  Stored products (name, qty_selected).
+	 */
+	public static function withdrawal_statement( string $name, array $products, string $order_number, string $order_date, string $notes = '' ): string {
+		$t     = self::statement_templates();
+		$lines = [ $t['title'], '', sprintf( $t['intro'], $name ) ];
+
+		foreach ( $products as $product ) {
+			$lines[] = sprintf( $t['line'], (string) $product['name'], (int) $product['qty_selected'] );
+		}
+
+		$lines[] = '';
+		$lines[] = sprintf( $t['order'], $order_number, $order_date );
+
+		$text = implode( "\n", $lines );
+		if ( $notes !== '' ) {
+			$text .= "\n\n" . sprintf( $t['notes'], $notes );
+		}
+
+		return $text;
 	}
 
 	// ── WooCommerce helpers ───────────────────────────────────────────────────
@@ -507,33 +844,11 @@ class SellAI_Returns_Form {
 	 * Possible return values: 'virtual', 'personalized', ''
 	 */
 	private static function get_withdrawal_block_reason( \WC_Order $order ): string {
-		$s              = (array) get_option( SellAI_Returns_Settings::OPTION_KEY, [] );
-		$detect_virtual = ( $s['withdrawal_detect_virtual'] ?? '1' ) === '1';
-		$exempt_cats    = array_map( 'intval', (array) ( $s['withdrawal_exempt_categories'] ?? [] ) );
-		$exempt_tags    = array_map( 'intval', (array) ( $s['withdrawal_exempt_tags'] ?? [] ) );
-
 		foreach ( $order->get_items() as $item ) {
-			/** @var \WC_Order_Item_Product $item */
-			$product = $item->get_product();
-			if ( ! $product ) {
-				continue;
-			}
-
-			if ( $detect_virtual && ( $product->is_virtual() || $product->is_downloadable() ) ) {
-				return 'virtual';
-			}
-
-			if ( ! empty( $exempt_cats ) ) {
-				$cat_ids = wp_get_post_terms( $product->get_id(), 'product_cat', [ 'fields' => 'ids' ] );
-				if ( is_array( $cat_ids ) && array_intersect( $cat_ids, $exempt_cats ) ) {
-					return 'personalized';
-				}
-			}
-
-			if ( ! empty( $exempt_tags ) ) {
-				$tag_ids = wp_get_post_terms( $product->get_id(), 'product_tag', [ 'fields' => 'ids' ] );
-				if ( is_array( $tag_ids ) && array_intersect( $tag_ids, $exempt_tags ) ) {
-					return 'personalized';
+			if ( $item instanceof \WC_Order_Item_Product ) {
+				$reason = SellAI_Returns_Withdrawal::item_exemption( $item );
+				if ( $reason !== '' ) {
+					return $reason;
 				}
 			}
 		}
@@ -563,6 +878,30 @@ class SellAI_Returns_Form {
 	}
 
 	/**
+	 * Order statuses a complaint can be filed for ("wc-" prefixed).
+	 *
+	 * @return string[]
+	 */
+	private static function complaint_statuses(): array {
+		$statuses = (array) apply_filters( 'sellai_returns_eligible_order_statuses', [ 'wc-completed', 'wc-processing' ] );
+		return array_map( static fn( $s ) => 'wc-' . preg_replace( '/^wc-/', '', (string) $s ), $statuses );
+	}
+
+	/**
+	 * Order statuses offered by the wizard: complaint statuses plus, with the
+	 * withdrawal module on, orders on hold (withdrawal is possible before shipping).
+	 *
+	 * @return string[]
+	 */
+	private static function order_statuses(): array {
+		$statuses = self::complaint_statuses();
+		if ( SellAI_Returns_Withdrawal::is_enabled() ) {
+			$statuses[] = 'wc-on-hold';
+		}
+		return array_values( array_unique( $statuses ) );
+	}
+
+	/**
 	 * Query eligible orders (status, last 2 years) matching $filter and format them.
 	 *
 	 * @param  array<string, mixed> $filter  Extra wc_get_orders() args, e.g. billing_email or customer_id.
@@ -570,48 +909,95 @@ class SellAI_Returns_Form {
 	 */
 	private static function get_eligible_orders( array $filter ): array {
 		$wc_orders = wc_get_orders( array_merge( $filter, [
-			'status'        => apply_filters( 'sellai_returns_eligible_order_statuses', [ 'wc-completed', 'wc-processing' ] ),
+			'status'        => self::order_statuses(),
 			'limit'         => self::MAX_ORDERS,
 			'orderby'       => 'date',
 			'order'         => 'DESC',
-			'date_after'    => gmdate( 'Y-m-d', strtotime( '-2 years' ) ),
+			'date_created'  => '>' . gmdate( 'Y-m-d', strtotime( '-2 years' ) ),
 		] ) );
 
-		$result = [];
+		return array_map( [ __CLASS__, 'format_order' ], $wc_orders );
+	}
 
-		foreach ( $wc_orders as $wc_order ) {
-			$created_ts = $wc_order->get_date_created() ? $wc_order->get_date_created()->getTimestamp() : 0;
-			$days_ago   = $created_ts ? (int) floor( ( time() - $created_ts ) / DAY_IN_SECONDS ) : 999;
-			$withdrawal = apply_filters( 'sellai_returns_withdrawal_days', 14 );
-
-			$block_reason = self::get_withdrawal_block_reason( $wc_order );
-
-			$order_data = [
-				'id'                       => $wc_order->get_id(),
-				'number'                   => $wc_order->get_order_number(),
-				'date'                     => $wc_order->get_date_created()
-					? $wc_order->get_date_created()->date_i18n( (string) get_option( 'date_format', 'd.m.Y' ) )
-					: '',
-				'total'                    => html_entity_decode(
-					wp_strip_all_tags( $wc_order->get_formatted_order_total() ),
-					ENT_QUOTES | ENT_HTML5,
-					'UTF-8'
-				),
-				'days_ago'                 => $days_ago,
-				'eligible_for_withdrawal'  => $days_ago <= $withdrawal,
-				'withdrawal_blocked'       => $block_reason !== '',
-				'withdrawal_block_reason'  => $block_reason,
-				'products'                 => [],
-			];
-
-			foreach ( $wc_order->get_items() as $item_id => $item ) {
-				$order_data['products'][] = self::format_order_item( $wc_order, $item, (int) $item_id );
-			}
-
-			$result[] = $order_data;
+	/**
+	 * Find an order by the number a customer typed in.
+	 */
+	private static function find_order_by_number( string $number ): ?WC_Order {
+		$order = wc_get_order( absint( $number ) );
+		if ( ! $order instanceof WC_Order || (string) $order->get_order_number() !== $number ) {
+			$order = null;
 		}
 
-		return $result;
+		/**
+		 * Resolve a customer-entered order number, for shops whose order numbers
+		 * differ from order IDs (sequential order number plugins).
+		 *
+		 * @param WC_Order|null $order   Order whose ID and number both equal $number, or null.
+		 * @param string        $number  Order number as entered (without a leading "#").
+		 */
+		$order = apply_filters( 'sellai_returns_find_order_by_number', $order, $number );
+
+		return $order instanceof WC_Order ? $order : null;
+	}
+
+	/**
+	 * Order data sent to the wizard.
+	 *
+	 * @return array<string, mixed>
+	 */
+	private static function format_order( WC_Order $order ): array {
+		$created_ts   = $order->get_date_created() ? $order->get_date_created()->getTimestamp() : 0;
+		$days_ago     = $created_ts ? (int) floor( ( time() - $created_ts ) / DAY_IN_SECONDS ) : 999;
+		$withdrawal   = apply_filters( 'sellai_returns_withdrawal_days', 14 );
+		$block_reason = self::get_withdrawal_block_reason( $order );
+		$withdrawable = SellAI_Returns_Withdrawal::is_enabled() ? SellAI_Returns_Withdrawal::withdrawable_items( $order ) : [];
+
+		$order_data = [
+			'id'                       => $order->get_id(),
+			'number'                   => $order->get_order_number(),
+			'status'                   => $order->get_status(),
+			'date'                     => self::order_date( $order ),
+			'total'                    => html_entity_decode(
+				wp_strip_all_tags( $order->get_formatted_order_total() ),
+				ENT_QUOTES | ENT_HTML5,
+				'UTF-8'
+			),
+			'customer_name'            => trim( $order->get_billing_first_name() . ' ' . $order->get_billing_last_name() ),
+			'email'                    => $order->get_billing_email(),
+			'days_ago'                 => $days_ago,
+			'eligible_for_withdrawal'  => $days_ago <= $withdrawal,
+			'withdrawal_blocked'       => $block_reason !== '',
+			'withdrawal_block_reason'  => $block_reason,
+			'withdrawal_open'          => SellAI_Returns_Withdrawal::is_open( $order ),
+			'complaint_open'           => in_array( 'wc-' . $order->get_status(), self::complaint_statuses(), true ),
+			'products'                 => [],
+		];
+
+		foreach ( $order->get_items() as $item_id => $item ) {
+			$product = self::format_order_item( $order, $item, (int) $item_id );
+
+			$product['withdrawable_qty'] = $withdrawable[ (int) $item_id ] ?? 0;
+			$product['exemption']        = $item instanceof WC_Order_Item_Product ? SellAI_Returns_Withdrawal::item_exemption( $item ) : '';
+
+			$order_data['products'][] = $product;
+		}
+
+		return $order_data;
+	}
+
+	/**
+	 * Order date as shown to the customer (site date format).
+	 */
+	private static function order_date( WC_Order $order ): string {
+		$created = $order->get_date_created();
+		return $created ? $created->date_i18n( (string) get_option( 'date_format', 'd.m.Y' ) ) : '';
+	}
+
+	/**
+	 * Merchant's legal response deadline: 14 days from submission (UTC).
+	 */
+	private static function legal_deadline(): string {
+		return ( new DateTimeImmutable( '+14 days', new DateTimeZone( 'UTC' ) ) )->format( 'Y-m-d H:i:s' );
 	}
 
 	/**
@@ -677,7 +1063,7 @@ class SellAI_Returns_Form {
 	// ── Rate-limit helper ─────────────────────────────────────────────────────
 
 	/**
-	 * Count a code request from the client IP; true once it exceeds 20 per hour.
+	 * Count a code request or order lookup from the client IP; true once it exceeds 20 per hour.
 	 * Uses REMOTE_ADDR only — forwarded headers are client-controlled.
 	 */
 	private static function ip_rate_limited(): bool {
@@ -712,20 +1098,24 @@ class SellAI_Returns_Form {
 	// ── Wizard HTML ───────────────────────────────────────────────────────────
 
 	private static function render_wizard_html(): void {
-		// phpcs:ignore WordPress.Security.NonceVerification
+		// phpcs:disable WordPress.Security.NonceVerification.Recommended -- read-only preselection from a link; the key is verified server-side in handle_key_session().
 		$preselect_order_id = absint( $_GET['order_id'] ?? 0 );
+		$order_key          = SellAI_Returns_Form_Validator::sanitize_order_key( sanitize_text_field( wp_unslash( $_GET['key'] ?? '' ) ) );
+		// phpcs:enable
+		$withdrawal_enabled = SellAI_Returns_Withdrawal::is_enabled();
 		?>
 		<div class="sar-wizard" id="sar-wizard"
 			data-nonce="<?php echo esc_attr( wp_create_nonce( self::NONCE_ACTION ) ); ?>"
 			data-ajax-url="<?php echo esc_url( admin_url( 'admin-ajax.php' ) ); ?>"
-			<?php if ( $preselect_order_id > 0 ) : ?>data-preselect-order="<?php echo absint( $preselect_order_id ); ?>"<?php endif; ?>>
+			<?php if ( $preselect_order_id > 0 ) : ?>data-preselect-order="<?php echo absint( $preselect_order_id ); ?>"<?php endif; ?>
+			<?php if ( $preselect_order_id > 0 && $order_key !== '' ) : ?>data-order-key="<?php echo esc_attr( $order_key ); ?>"<?php endif; ?>>
 
 			<div class="sar-wizard-intro">
 				<h2 class="sar-wizard-title"><?php esc_html_e( 'Zgłoś zwrot lub reklamację', 'sell-ai-returns' ); ?></h2>
 				<p class="sar-wizard-lead"><?php esc_html_e( 'Wypełnij krótki formularz — zajmie Ci to około 3 minut. Otrzymasz potwierdzenie na e-mail i będziesz mógł śledzić status zgłoszenia.', 'sell-ai-returns' ); ?></p>
 			</div>
 
-			<?php /* ── Progress indicator ── */ ?>
+			<?php /* ── Progress indicator (4 steps for a complaint, the first 2 for withdrawal) ── */ ?>
 			<div class="sar-progress" id="sar-progress" aria-label="<?php esc_attr_e( 'Postęp formularza', 'sell-ai-returns' ); ?>">
 				<?php for ( $s = 1; $s <= 4; $s++ ) : ?>
 					<div class="sar-step-dot<?php echo $s === 1 ? ' sar-step-dot--active' : ''; ?>" data-step="<?php echo (int) $s; ?>"><?php echo (int) $s; ?></div>
@@ -734,8 +1124,60 @@ class SellAI_Returns_Form {
 				<span class="sar-step-caption" id="sar-step-caption"></span>
 			</div>
 
+			<?php if ( $withdrawal_enabled ) : ?>
+				<p class="sar-mode-switch" id="sar-mode-switch" hidden>
+					<button type="button" class="sar-btn-link" data-mode="complaint"><?php esc_html_e( 'Zamiast tego złóż reklamację', 'sell-ai-returns' ); ?></button>
+				</p>
+
+				<?php /* ═══════ Wybór: odstąpienie czy reklamacja ═══════ */ ?>
+				<div class="sar-pane" id="sar-pane-mode" hidden>
+					<h3 class="sar-mode-heading"><?php esc_html_e( 'Czego dotyczy Twoje zgłoszenie?', 'sell-ai-returns' ); ?></h3>
+					<div class="sar-mode-choice">
+						<button type="button" class="sar-mode-tile" data-mode="withdrawal">
+							<span class="sar-mode-tile-title"><?php esc_html_e( 'Odstąpienie od umowy', 'sell-ai-returns' ); ?></span>
+							<span class="sar-mode-tile-desc"><?php esc_html_e( 'Rezygnuję z zakupu — bez podawania przyczyny.', 'sell-ai-returns' ); ?></span>
+						</button>
+						<button type="button" class="sar-mode-tile" data-mode="complaint">
+							<span class="sar-mode-tile-title"><?php esc_html_e( 'Reklamacja lub inny problem', 'sell-ai-returns' ); ?></span>
+							<span class="sar-mode-tile-desc"><?php esc_html_e( 'Wada, uszkodzenie, pomyłka, brakujące elementy…', 'sell-ai-returns' ); ?></span>
+						</button>
+					</div>
+				</div>
+			<?php endif; ?>
+
 			<?php /* ═══════ KROK 1: Weryfikacja ═══════ */ ?>
 			<div class="sar-pane" id="sar-pane-1">
+
+				<?php /* Loading an account or order-key session */ ?>
+				<div id="sar-phase-loading" hidden>
+					<div class="sar-card sar-card--loading">
+						<span class="sar-btn-spinner" aria-hidden="true"></span>
+						<?php esc_html_e( 'Wczytywanie zamówienia…', 'sell-ai-returns' ); ?>
+					</div>
+				</div>
+
+				<?php if ( $withdrawal_enabled && ! SellAI_Returns_Withdrawal::guest_code_required() ) : ?>
+					<?php /* Order number + billing email (withdrawal) */ ?>
+					<div id="sar-phase-lookup" hidden>
+						<div class="sar-card">
+							<h3><?php esc_html_e( 'Znajdź swoje zamówienie', 'sell-ai-returns' ); ?></h3>
+							<p class="sar-card-help"><?php esc_html_e( 'Podaj numer zamówienia i adres e-mail, na który zostało złożone.', 'sell-ai-returns' ); ?></p>
+							<div class="sar-field">
+								<label for="sar-lookup-number"><?php esc_html_e( 'Numer zamówienia', 'sell-ai-returns' ); ?> <span aria-hidden="true">*</span></label>
+								<input type="text" id="sar-lookup-number" autocomplete="off" required />
+							</div>
+							<div class="sar-field">
+								<label for="sar-lookup-email"><?php esc_html_e( 'Adres e-mail podany w zamówieniu', 'sell-ai-returns' ); ?> <span aria-hidden="true">*</span></label>
+								<input type="email" id="sar-lookup-email" autocomplete="email" required placeholder="jan@przyklad.pl" />
+							</div>
+						</div>
+						<div class="sar-actions sar-actions--right">
+							<button type="button" id="sar-btn-lookup" class="sar-btn sar-btn--primary sar-btn--large">
+								<?php esc_html_e( 'Dalej →', 'sell-ai-returns' ); ?>
+							</button>
+						</div>
+					</div>
+				<?php endif; ?>
 
 				<?php /* Phase 1a: Email */ ?>
 				<div id="sar-phase-email">
@@ -790,6 +1232,10 @@ class SellAI_Returns_Form {
 							<strong id="sar-email-display-2"></strong>
 						</p>
 						<div id="sar-orders-list" role="radiogroup" aria-label="<?php esc_attr_e( 'Lista zamówień', 'sell-ai-returns' ); ?>"></div>
+						<p class="sar-hint" id="sar-orders-other" hidden>
+							<?php esc_html_e( 'Nie ma tu Twojego zamówienia?', 'sell-ai-returns' ); ?>
+							<button type="button" id="sar-btn-other-order" class="sar-btn-link"><?php esc_html_e( 'Wyszukaj je inaczej', 'sell-ai-returns' ); ?></button>
+						</p>
 					</div>
 					<div class="sar-actions">
 						<button type="button" id="sar-btn-back-to-code" class="sar-btn sar-btn--secondary sar-btn--large">
@@ -886,12 +1332,77 @@ class SellAI_Returns_Form {
 
 			</div><?php /* end pane-4 */ ?>
 
+			<?php if ( $withdrawal_enabled ) : ?>
+				<?php /* ═══════ Odstąpienie: oświadczenie ═══════ */ ?>
+				<div class="sar-pane" id="sar-pane-withdraw" hidden>
+
+					<div id="sar-withdraw-closed" hidden>
+						<div class="sar-card">
+							<div class="sar-alert sar-alert--warning">
+								<span aria-hidden="true">⚠️</span>
+								<div><?php esc_html_e( 'Dla tego zamówienia odstąpienie od umowy nie jest już dostępne.', 'sell-ai-returns' ); ?></div>
+							</div>
+						</div>
+						<div class="sar-actions">
+							<button type="button" class="sar-btn sar-btn--secondary sar-btn--large sar-btn-back-to-orders">
+								← <?php esc_html_e( 'Wstecz', 'sell-ai-returns' ); ?>
+							</button>
+							<button type="button" class="sar-btn sar-btn--primary sar-btn--large" data-mode="complaint">
+								<?php esc_html_e( 'Złóż reklamację', 'sell-ai-returns' ); ?>
+							</button>
+						</div>
+					</div>
+
+					<div id="sar-withdraw-form">
+						<div class="sar-card">
+							<h3><?php esc_html_e( 'Oświadczenie o odstąpieniu od umowy', 'sell-ai-returns' ); ?></h3>
+							<p class="sar-card-help" id="sar-withdraw-order"></p>
+							<div class="sar-field">
+								<label for="sar-w-name"><?php esc_html_e( 'Imię i nazwisko', 'sell-ai-returns' ); ?> <span aria-hidden="true">*</span></label>
+								<input type="text" id="sar-w-name" autocomplete="name" maxlength="<?php echo (int) SellAI_Returns_Form_Validator::MAX_NAME; ?>" required />
+							</div>
+							<div class="sar-field">
+								<label for="sar-w-email"><?php esc_html_e( 'Adres e-mail do potwierdzenia', 'sell-ai-returns' ); ?> <span aria-hidden="true">*</span></label>
+								<input type="email" id="sar-w-email" autocomplete="email" required />
+							</div>
+						</div>
+
+						<div class="sar-card">
+							<h3><?php esc_html_e( 'Produkty', 'sell-ai-returns' ); ?></h3>
+							<p class="sar-card-help"><?php esc_html_e( 'Zaznacz produkty, których dotyczy odstąpienie od umowy.', 'sell-ai-returns' ); ?></p>
+							<div id="sar-withdraw-items" role="group" aria-label="<?php esc_attr_e( 'Lista produktów', 'sell-ai-returns' ); ?>"></div>
+						</div>
+
+						<div class="sar-card">
+							<h3><?php esc_html_e( 'Treść oświadczenia', 'sell-ai-returns' ); ?></h3>
+							<p class="sar-card-help"><?php esc_html_e( 'Tak będzie brzmiało oświadczenie, które złożysz.', 'sell-ai-returns' ); ?></p>
+							<div class="sar-statement-preview" id="sar-statement-preview" aria-live="polite"></div>
+							<div class="sar-field">
+								<label for="sar-w-notes"><?php esc_html_e( 'Uwagi', 'sell-ai-returns' ); ?> <span class="sar-optional">(<?php esc_html_e( 'opcjonalnie', 'sell-ai-returns' ); ?>)</span></label>
+								<textarea id="sar-w-notes" rows="3" maxlength="<?php echo (int) SellAI_Returns_Form_Validator::MAX_NOTES; ?>"></textarea>
+							</div>
+						</div>
+
+						<div class="sar-actions">
+							<button type="button" class="sar-btn sar-btn--secondary sar-btn--large sar-btn-back-to-orders">
+								← <?php esc_html_e( 'Wstecz', 'sell-ai-returns' ); ?>
+							</button>
+							<button type="button" id="sar-btn-withdraw" class="sar-btn sar-btn--primary sar-btn--large" disabled>
+								<?php esc_html_e( 'Potwierdź odstąpienie', 'sell-ai-returns' ); ?>
+							</button>
+						</div>
+					</div>
+
+				</div><?php /* end pane-withdraw */ ?>
+			<?php endif; ?>
+
 			<?php /* ═══════ Ekran sukcesu ═══════ */ ?>
 			<div class="sar-pane" id="sar-pane-success" hidden>
 				<div class="sar-card sar-card--success">
 					<div class="sar-success-icon" aria-hidden="true">✓</div>
-					<h3><?php esc_html_e( 'Zgłoszenie wysłane!', 'sell-ai-returns' ); ?></h3>
+					<h3 id="sar-success-title"><?php esc_html_e( 'Zgłoszenie wysłane!', 'sell-ai-returns' ); ?></h3>
 					<p id="sar-success-msg"></p>
+					<div class="sar-success-details" id="sar-success-details" hidden></div>
 				</div>
 			</div>
 

@@ -248,6 +248,70 @@
   margin-left: 8px;
 }
 
+/* The withdrawal flow uses only the first steps; the choice screen none. */
+.sar-progress[hidden],
+.sar-step-dot[hidden],
+.sar-step-line[hidden],
+.sar-wizard .sar-btn[hidden] {
+  display: none !important;
+}
+
+/* ── Mode choice: withdrawal or complaint ────────── */
+
+.sar-wizard .sar-mode-switch {
+  font-size: 13px;
+  text-align: right;
+  margin: -16px 0 16px;
+}
+
+.sar-wizard .sar-mode-heading {
+  font-size: 16px;
+  font-weight: 600;
+  margin: 0 0 16px;
+}
+
+.sar-mode-choice {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 16px;
+}
+
+.sar-wizard .sar-mode-tile {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 28px 24px;
+  text-align: left;
+  white-space: normal;
+  background: #fff;
+  border: 1px solid var(--sar-gray-200);
+  border-radius: var(--sar-radius-lg);
+  box-shadow: var(--sar-shadow);
+  transition: border-color .15s, background .15s, box-shadow .15s;
+}
+
+.sar-wizard .sar-mode-tile:hover {
+  border-color: var(--sar-primary);
+  background: var(--sar-primary-light);
+}
+
+.sar-wizard .sar-mode-tile:focus-visible {
+  border-color: var(--sar-primary);
+  box-shadow: 0 0 0 3px var(--sar-primary-ring);
+}
+
+.sar-mode-tile-title {
+  font-size: 17px;
+  font-weight: 600;
+  color: var(--sar-gray-900);
+}
+
+.sar-mode-tile-desc {
+  font-size: 13px;
+  color: var(--sar-gray-500);
+  line-height: 1.5;
+}
+
 /* ── Panes ───────────────────────────────────────── */
 
 .sar-pane[hidden] { display: none; }
@@ -292,6 +356,37 @@
 .sar-card--success p {
   color: var(--sar-gray-600);
   margin: 0;
+}
+
+.sar-wizard .sar-success-details {
+  text-align: left;
+  background: #fff;
+  border-radius: var(--sar-radius);
+  padding: 6px 16px;
+  margin-top: 20px;
+}
+
+.sar-wizard .sar-success-instructions {
+  padding: 12px 0 10px;
+  font-size: 13px;
+}
+
+.sar-wizard .sar-success-instructions p {
+  font-size: 13px;
+  color: var(--sar-gray-700);
+  margin-top: 6px;
+  line-height: 1.6;
+}
+
+.sar-card--loading {
+  text-align: center;
+  padding: 32px 20px;
+  color: var(--sar-gray-600);
+}
+
+.sar-card--loading .sar-btn-spinner {
+  border-color: var(--sar-gray-200);
+  border-top-color: var(--sar-primary);
 }
 
 .sar-success-icon {
@@ -583,6 +678,9 @@
   flex-wrap: wrap;
 }
 
+/* Shown only once the product is ticked (the JS toggles the hidden attribute). */
+.sar-product-reason[hidden] { display: none; }
+
 .sar-product-reason-label {
   font-size: 12px;
   color: var(--sar-gray-500);
@@ -667,10 +765,65 @@
   text-align: center;
 }
 
-.sar-product-qty input:focus {
+.sar-product-qty select {
+  min-width: 60px;
+  padding: 5px 8px;
+  border: 1px solid var(--sar-gray-300);
+  border-radius: 6px;
+  font-size: 13px;
+  font-family: inherit;
+  background: #fff;
+}
+
+.sar-product-qty input:focus,
+.sar-product-qty select:focus {
   outline: none;
   border-color: var(--sar-primary);
   box-shadow: 0 0 0 2px var(--sar-primary-ring);
+}
+
+/* ── Withdrawal statement ────────────────────────── */
+
+.sar-product-pick--disabled {
+  background: var(--sar-gray-50);
+}
+
+.sar-product-pick--disabled .sar-product-pick-main {
+  cursor: not-allowed;
+}
+
+.sar-product-pick--disabled:hover .sar-product-pick-main {
+  background: transparent;
+}
+
+.sar-product-pick--disabled .sar-product-thumb,
+.sar-product-pick--disabled .sar-product-name,
+.sar-product-pick--disabled .sar-product-meta {
+  opacity: .6;
+}
+
+.sar-product-pick input[type="checkbox"]:disabled {
+  cursor: not-allowed;
+}
+
+.sar-product-note {
+  font-size: 12px;
+  color: var(--sar-gray-600);
+  margin-top: 4px;
+}
+
+.sar-statement-preview {
+  white-space: pre-wrap;
+  word-break: break-word;
+  font-size: 13px;
+  line-height: 1.6;
+  color: var(--sar-gray-700);
+  background: var(--sar-gray-50);
+  border: 1px solid var(--sar-gray-200);
+  border-left: 3px solid var(--sar-primary);
+  border-radius: var(--sar-radius);
+  padding: 14px 16px;
+  margin-bottom: 20px;
 }
 
 /* ── Claim type radio picks ──────────────────────── */
@@ -904,6 +1057,9 @@
   .sar-actions .sar-btn { width: 100%; justify-content: center; }
   .sar-step-caption { display: none; }
   .sar-product-thumb { width: 48px; height: 48px; flex-shrink: 0; }
+  .sar-mode-choice { grid-template-columns: 1fr; }
+  .sar-wizard .sar-mode-tile { padding: 20px 18px; }
+  .sar-wizard .sar-mode-switch { text-align: left; }
 
   /* Product name gets full row width; qty wraps to its own line */
   .sar-product-info { flex: 1 1 0; min-width: 0; }
