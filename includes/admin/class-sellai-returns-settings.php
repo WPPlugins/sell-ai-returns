@@ -85,6 +85,18 @@ class SellAI_Returns_Settings {
 				$current['withdrawal_return_instructions'] = sanitize_textarea_field( wp_unslash( $_POST['withdrawal_return_instructions'] ?? '' ) );
 				break;
 
+			case 'zwroty-srodkow':
+				$mode = sanitize_key( wp_unslash( $_POST['refund_mode'] ?? 'off' ) );
+				$current['refund_mode'] = in_array( $mode, [ 'off', 'manual', 'auto' ], true ) ? $mode : 'off';
+				$auto_status = sanitize_key( wp_unslash( $_POST['refund_auto_status'] ?? '' ) );
+				$current['refund_auto_status']    = in_array( $auto_status, SellAI_Returns_Refunds::auto_statuses(), true ) ? $auto_status : SellAI_Returns_Request::STATUS_ACCEPTED;
+				$current['refund_restock']        = ! empty( $_POST['refund_restock'] ) ? '1' : '0';
+				$current['refund_amount']         = ! empty( $_POST['refund_amount'] ) ? '1' : '0';
+				$current['refund_auto_from_base'] = ! empty( $_POST['refund_auto_from_base'] ) ? '1' : '0';
+				$raw_reasons = isset( $_POST['refund_restock_reasons'] ) ? array_map( 'sanitize_key', (array) wp_unslash( $_POST['refund_restock_reasons'] ) ) : [];
+				$current['refund_restock_reasons'] = array_values( array_intersect( $raw_reasons, SellAI_Returns_Form_Validator::VALID_REASONS ) );
+				break;
+
 		}
 		// phpcs:enable
 
@@ -185,6 +197,7 @@ class SellAI_Returns_Settings {
 			'wyglad'     => __( 'Wygląd formularza', 'sell-ai-returns' ),
 			'numeracja'  => __( 'Numeracja zgłoszeń', 'sell-ai-returns' ),
 			'prawne'     => __( 'Prawo konsumenckie', 'sell-ai-returns' ),
+			'zwroty-srodkow' => __( 'Zwrot środków i stany', 'sell-ai-returns' ),
 			'licencja'   => __( 'Licencja Pro', 'sell-ai-returns' ),
 		];
 
@@ -569,6 +582,9 @@ class SellAI_Returns_Settings {
 					</table>
 				</div>
 
+				<?php elseif ( $tab === 'zwroty-srodkow' ) : ?>
+				<?php self::render_refunds_tab(); ?>
+
 				<?php elseif ( $tab === 'integracje' ) : ?>
 				<?php do_action( 'sellai_returns_settings_render_tab_integracje', $s ); ?>
 			<?php endif; ?>
@@ -578,6 +594,75 @@ class SellAI_Returns_Settings {
 
 		<?php endif; ?>
 
+		</div>
+		<?php
+	}
+
+	/**
+	 * Settings tab: WooCommerce refund + restock.
+	 */
+	private static function render_refunds_tab(): void {
+		$r       = SellAI_Returns_Refunds::settings();
+		$reasons = SellAI_Returns_Request_Detail::reason_labels();
+		$base_on = class_exists( 'SellAI_Returns_BaseLinker' );
+		?>
+		<div class="sa-card">
+			<h2><?php esc_html_e( 'Zwrot środków i przywracanie stanów magazynowych', 'sell-ai-returns' ); ?></h2>
+			<p style="font-size:13px;color:#666;margin-bottom:20px;"><?php esc_html_e( 'Po uznaniu zgłoszenia wtyczka może utworzyć zwrot (refund) w zamówieniu WooCommerce i przywrócić zwrócone produkty na stan. Każde zgłoszenie jest zwracane tylko raz — kolejne kliknięcia lub zmiany statusu nie tworzą podwójnych zwrotów.', 'sell-ai-returns' ); ?></p>
+			<table class="form-table">
+				<tr>
+					<th scope="row"><?php esc_html_e( 'Tryb działania', 'sell-ai-returns' ); ?></th>
+					<td>
+						<fieldset>
+							<label style="display:block;margin-bottom:6px;"><input type="radio" name="refund_mode" value="off" <?php checked( $r['mode'], 'off' ); ?>> <?php esc_html_e( 'Wyłączone — zwroty środków i stany obsługuję w innym narzędziu (np. Base., ERP) lub ręcznie w WooCommerce', 'sell-ai-returns' ); ?></label>
+							<label style="display:block;margin-bottom:6px;"><input type="radio" name="refund_mode" value="manual" <?php checked( $r['mode'], 'manual' ); ?>> <?php esc_html_e( 'Przycisk „Zwróć środki i przywróć stan” w szczegółach zgłoszenia', 'sell-ai-returns' ); ?></label>
+							<label style="display:block;"><input type="radio" name="refund_mode" value="auto" <?php checked( $r['mode'], 'auto' ); ?>> <?php esc_html_e( 'Automatycznie po zmianie statusu zgłoszenia (przycisk pozostaje dostępny)', 'sell-ai-returns' ); ?></label>
+						</fieldset>
+						<p class="description"><?php esc_html_e( 'W trybie „Wyłączone” wtyczka nie tworzy zwrotów w zamówieniach i nie zmienia stanów magazynowych — panel zwrotu w zgłoszeniu jest ukryty.', 'sell-ai-returns' ); ?></p>
+					</td>
+				</tr>
+				<tr>
+					<th scope="row"><label for="refund_auto_status"><?php esc_html_e( 'Status wyzwalający (tryb automatyczny)', 'sell-ai-returns' ); ?></label></th>
+					<td>
+						<select id="refund_auto_status" name="refund_auto_status">
+							<option value="<?php echo esc_attr( SellAI_Returns_Request::STATUS_ACCEPTED ); ?>" <?php selected( $r['auto_status'], SellAI_Returns_Request::STATUS_ACCEPTED ); ?>><?php esc_html_e( 'Zaakceptowane', 'sell-ai-returns' ); ?></option>
+							<option value="<?php echo esc_attr( SellAI_Returns_Request::STATUS_CLOSED ); ?>" <?php selected( $r['auto_status'], SellAI_Returns_Request::STATUS_CLOSED ); ?>><?php esc_html_e( 'Zamknięte', 'sell-ai-returns' ); ?></option>
+						</select>
+						<p class="description"><?php esc_html_e( 'Reklamacje bez wybranego sposobu rozpatrzenia (zwrot pieniędzy / obniżenie ceny) są pomijane i wymagają ręcznej decyzji. Przy naprawie i wymianie nie ma zwrotu środków.', 'sell-ai-returns' ); ?></p>
+					</td>
+				</tr>
+				<tr>
+					<th scope="row"><?php esc_html_e( 'Co robić', 'sell-ai-returns' ); ?></th>
+					<td>
+						<label style="display:block;margin-bottom:6px;"><input type="checkbox" name="refund_restock" value="1" <?php checked( $r['restock'] ); ?>> <?php esc_html_e( 'Przywracaj stan magazynowy zwróconych produktów', 'sell-ai-returns' ); ?></label>
+						<label style="display:block;margin-bottom:6px;"><input type="checkbox" name="refund_amount" value="1" <?php checked( $r['amount'] ); ?>> <?php esc_html_e( 'Zwracaj kwotę (refund w zamówieniu WooCommerce)', 'sell-ai-returns' ); ?></label>
+						<label style="display:block;color:#888;">
+							<input type="checkbox" disabled>
+							<?php esc_html_e( 'Zwracaj środki przez bramkę płatności (jeśli ją obsługuje)', 'sell-ai-returns' ); ?>
+							<span class="sa-pill" style="background:#fef3c7;color:#92400e;margin-left:6px;"><?php esc_html_e( 'Wkrótce w Pro', 'sell-ai-returns' ); ?></span>
+						</label>
+						<p class="description"><?php esc_html_e( 'Zwrot jest rejestrowany w WooCommerce jako ręczny — pieniądze przelewasz klientowi samodzielnie. Gdy zwracasz tylko stan, powstaje refund na 0 zł z ilościami, dzięki czemu WooCommerce i inne wtyczki magazynowe widzą zwrócone sztuki.', 'sell-ai-returns' ); ?></p>
+					</td>
+				</tr>
+				<tr>
+					<th scope="row"><?php esc_html_e( 'Przywracaj stan dla powodów', 'sell-ai-returns' ); ?></th>
+					<td>
+						<?php foreach ( $reasons as $slug => $label ) : ?>
+							<label style="display:block;padding:2px 0;"><input type="checkbox" name="refund_restock_reasons[]" value="<?php echo esc_attr( $slug ); ?>" <?php checked( in_array( $slug, $r['restock_reasons'], true ) ); ?>> <?php echo esc_html( $label ); ?></label>
+						<?php endforeach; ?>
+						<p class="description"><?php esc_html_e( 'Domyślnie towar wadliwy, uszkodzony w transporcie i reklamacje brakujących elementów nie wracają na stan. W panelu zgłoszenia możesz to zmienić dla każdej pozycji.', 'sell-ai-returns' ); ?></p>
+					</td>
+				</tr>
+				<?php if ( $base_on ) : ?>
+				<tr>
+					<th scope="row"><?php esc_html_e( 'Integracja Base.', 'sell-ai-returns' ); ?></th>
+					<td>
+						<label><input type="checkbox" name="refund_auto_from_base" value="1" <?php checked( $r['auto_from_base'] ); ?>> <?php esc_html_e( 'Uruchamiaj tryb automatyczny także przy zmianie statusu pobranej z Base.', 'sell-ai-returns' ); ?></label>
+						<p class="description"><?php esc_html_e( 'Włącz tylko wtedy, gdy Base. nie przywraca stanów samodzielnie — inaczej stan zostanie przywrócony podwójnie.', 'sell-ai-returns' ); ?></p>
+					</td>
+				</tr>
+				<?php endif; ?>
+			</table>
 		</div>
 		<?php
 	}

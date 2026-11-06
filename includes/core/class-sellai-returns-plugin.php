@@ -38,6 +38,9 @@ class SellAI_Returns_Plugin {
 		add_action( 'sellai_returns_daily_cleanup', [ 'SellAI_Returns_Repository', 'purge_verification_tokens' ] );
 		add_action( 'sellai_returns_daily_cleanup', [ 'SellAI_Returns_Attachments', 'migrate_legacy' ], 10, 0 );
 
+		// WooCommerce refunds + restock for accepted requests (auto mode also runs from cron).
+		SellAI_Returns_Refunds::init();
+
 		// Admin
 		if ( is_admin() ) {
 			add_action( 'admin_init',            [ __CLASS__, 'add_privacy_policy_content' ] );

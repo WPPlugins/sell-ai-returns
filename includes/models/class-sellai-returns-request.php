@@ -64,6 +64,9 @@ class SellAI_Returns_Request {
 	public string  $description           = '';
 	public string  $products_json         = '';
 	public string  $requested_resolution  = '';
+	/** Comma-separated WooCommerce refund IDs created for this request. */
+	public string  $wc_refund_ids         = '';
+	public ?DateTimeImmutable $refunded_at = null;
 
 	public ?DateTimeImmutable $deadline_at = null;
 	public ?DateTimeImmutable $resolved_at = null;
@@ -96,6 +99,8 @@ class SellAI_Returns_Request {
 		$obj->description           = (string) $row['description'];
 		$obj->products_json         = (string) ( $row['products_json'] ?? '' );
 		$obj->requested_resolution  = (string) $row['requested_resolution'];
+		$obj->wc_refund_ids         = (string) ( $row['wc_refund_ids'] ?? '' );
+		$obj->refunded_at           = self::parse_datetime( $row['refunded_at'] ?? null );
 		$obj->deadline_at           = self::parse_datetime( $row['deadline_at'] ?? null );
 		$obj->resolved_at           = self::parse_datetime( $row['resolved_at'] ?? null );
 		$obj->created_at            = self::parse_datetime( $row['created_at'] ?? null )
@@ -127,6 +132,8 @@ class SellAI_Returns_Request {
 			'description'          => $this->description,
 			'products_json'        => $this->products_json,
 			'requested_resolution' => $this->requested_resolution,
+			'wc_refund_ids'        => $this->wc_refund_ids,
+			'refunded_at'          => $this->refunded_at?->format( 'Y-m-d H:i:s' ),
 			'deadline_at'          => $this->deadline_at?->format( 'Y-m-d H:i:s' ),
 			'resolved_at'          => $this->resolved_at?->format( 'Y-m-d H:i:s' ),
 			'created_at'           => $this->created_at->format( 'Y-m-d H:i:s' ),
@@ -214,6 +221,32 @@ class SellAI_Returns_Request {
 		}
 		$decoded = json_decode( $this->products_json, true );
 		return is_array( $decoded ) ? $decoded : [];
+	}
+
+	/**
+	 * WooCommerce refund IDs created for this request by the plugin.
+	 *
+	 * @return int[]
+	 */
+	public function get_refund_ids(): array {
+		if ( $this->wc_refund_ids === '' ) {
+			return [];
+		}
+		return array_values( array_filter( array_map( 'absint', explode( ',', $this->wc_refund_ids ) ) ) );
+	}
+
+	/**
+	 * All resolution slugs the merchant can pick for a complaint.
+	 *
+	 * @return string[]
+	 */
+	public static function get_all_resolutions(): array {
+		return [
+			self::RESOLUTION_REFUND,
+			self::RESOLUTION_REPLACEMENT,
+			self::RESOLUTION_REPAIR,
+			self::RESOLUTION_PRICE_REDUCTION,
+		];
 	}
 
 	// ── Business logic ───────────────────────────────────────────────────────

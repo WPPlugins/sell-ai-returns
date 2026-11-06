@@ -42,6 +42,9 @@ class SellAI_Returns_Hook_Extension_Points {
 		 * sellai_returns_admin_settings_tabs  array Extra settings tabs (Pro)
 		 * sellai_license_panel_products       array Products shown in license dashboard
 		 * sellai_returns_feature_{slug}       bool  Per-feature gate (Pro)
+		 * sellai_returns_refund_plan          array Default refund plan ( $plan, Request, WC_Order )
+		 * sellai_returns_refund_via_gateway   bool  Send refund to the payment gateway (Pro, default false)
+		 * sellai_returns_status_change_is_external_sync bool Status change comes from Base. sync
 		 *
 		 * Actions:
 		 * sellai_returns_before_request_created ( array $data )
@@ -50,6 +53,7 @@ class SellAI_Returns_Hook_Extension_Points {
 		 * sellai_returns_before_customer_email  ( Request $request )
 		 * sellai_returns_before_merchant_email  ( Request $request )
 		 * sellai_returns_ai_analysis_complete   ( int $id, array $result )
+		 * sellai_returns_refund_created         ( int $id, int $refund_id, Request $request, array $context )
 		 */
 	}
 }

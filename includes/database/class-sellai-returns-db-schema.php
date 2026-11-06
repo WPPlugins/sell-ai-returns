@@ -19,7 +19,7 @@ if ( ! defined( 'ABSPATH' ) ) {
  */
 class SellAI_Returns_DB_Schema {
 
-	const SCHEMA_VERSION        = 4;
+	const SCHEMA_VERSION        = 5;
 	const OPTION_SCHEMA_VERSION = 'sellai_returns_schema_version';
 
 	/**
@@ -78,6 +78,8 @@ CREATE TABLE {$requests} (
   description longtext NOT NULL,
   products_json mediumtext NOT NULL,
   requested_resolution varchar(30) NOT NULL DEFAULT '',
+  wc_refund_ids varchar(255) NOT NULL DEFAULT '',
+  refunded_at datetime DEFAULT NULL,
   deadline_at datetime DEFAULT NULL,
   resolved_at datetime DEFAULT NULL,
   deleted_at datetime DEFAULT NULL,

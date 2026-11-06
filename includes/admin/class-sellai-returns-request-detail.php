@@ -135,6 +135,244 @@ class SellAI_Returns_Request_Detail {
 		exit;
 	}
 
+	// ── Refund panel ──────────────────────────────────────────────────────────
+
+	/**
+	 * Per-product reason labels (slug => label).
+	 *
+	 * @return array<string,string>
+	 */
+	public static function reason_labels(): array {
+		return [
+			'defect'           => __( 'Wada / uszkodzenie towaru', 'sell-ai-returns' ),
+			'damage'           => __( 'Uszkodzenie w transporcie', 'sell-ai-returns' ),
+			'wrong_item'       => __( 'Pomyłka — zły towar', 'sell-ai-returns' ),
+			'missing_item'     => __( 'Brakujące elementy / akcesoria', 'sell-ai-returns' ),
+			'not_as_described' => __( 'Niezgodność z opisem', 'sell-ai-returns' ),
+			'mind_change'      => __( 'Zmiana decyzji (odstąpienie)', 'sell-ai-returns' ),
+			'other'            => __( 'Inne', 'sell-ai-returns' ),
+		];
+	}
+
+	private static function render_refund_notices(): void {
+		// phpcs:disable WordPress.Security.NonceVerification
+		$ok  = ! empty( $_GET['refund_ok'] );
+		$err = ! empty( $_GET['refund_error'] );
+		// phpcs:enable
+		if ( ! $ok && ! $err ) {
+			return;
+		}
+		$key = 'sellai_returns_refund_msg_' . get_current_user_id();
+		$msg = (string) get_transient( $key );
+		delete_transient( $key );
+
+		if ( $ok ) {
+			echo '<div class="notice notice-success is-dismissible"><p>' . esc_html__( 'Zwrot został utworzony w zamówieniu WooCommerce.', 'sell-ai-returns' ) . '</p></div>';
+		} else {
+			echo '<div class="notice notice-error is-dismissible"><p>' . esc_html( $msg !== '' ? $msg : __( 'Nie udało się utworzyć zwrotu.', 'sell-ai-returns' ) ) . '</p></div>';
+		}
+	}
+
+	/**
+	 * Card: refund + restock for this request (and the history of refunds made).
+	 *
+	 * @param mixed $order WC_Order|false
+	 */
+	private static function render_refund_panel( SellAI_Returns_Request $request, $order ): void {
+		$settings = SellAI_Returns_Refunds::settings();
+		$done     = SellAI_Returns_Refunds::refunded_by_request( $request );
+
+		if ( $settings['mode'] === SellAI_Returns_Refunds::MODE_OFF && empty( $done['refunds'] ) ) {
+			return;
+		}
+
+		$currency = $order instanceof WC_Order ? $order->get_currency() : '';
+		?>
+		<div class="sa-card" id="sellai-returns-refund">
+			<h2><?php esc_html_e( 'Zwrot środków i stan magazynowy', 'sell-ai-returns' ); ?></h2>
+
+			<?php if ( ! empty( $done['refunds'] ) ) : ?>
+				<table class="widefat striped" style="margin-bottom:16px;">
+					<thead><tr>
+						<th><?php esc_html_e( 'Zwrot', 'sell-ai-returns' ); ?></th>
+						<th><?php esc_html_e( 'Data', 'sell-ai-returns' ); ?></th>
+						<th><?php esc_html_e( 'Kwota', 'sell-ai-returns' ); ?></th>
+						<th><?php esc_html_e( 'Pozycje', 'sell-ai-returns' ); ?></th>
+					</tr></thead>
+					<tbody>
+					<?php foreach ( $done['refunds'] as $refund ) : ?>
+						<tr>
+							<td>
+								<?php if ( $order instanceof WC_Order ) : ?>
+									<a href="<?php echo esc_url( $order->get_edit_order_url() ); ?>">#<?php echo absint( $refund->get_id() ); ?></a>
+								<?php else : ?>
+									#<?php echo absint( $refund->get_id() ); ?>
+								<?php endif; ?>
+							</td>
+							<td><?php echo esc_html( $refund->get_date_created() ? $refund->get_date_created()->date_i18n( (string) get_option( 'date_format', 'd.m.Y' ) . ' H:i' ) : '—' ); ?></td>
+							<td><?php echo wp_kses_post( wc_price( (float) $refund->get_amount(), [ 'currency' => $refund->get_currency() ] ) ); ?></td>
+							<td>
+								<?php
+								$parts = [];
+								foreach ( $refund->get_items() as $ritem ) {
+									$parts[] = $ritem->get_name() . ' ×' . abs( (int) $ritem->get_quantity() );
+								}
+								echo esc_html( implode( ', ', $parts ) ?: '—' );
+								?>
+							</td>
+						</tr>
+					<?php endforeach; ?>
+					</tbody>
+				</table>
+			<?php endif; ?>
+
+			<?php
+			if ( $settings['mode'] === SellAI_Returns_Refunds::MODE_OFF ) {
+				echo '</div>';
+				return;
+			}
+
+			if ( $request->status === SellAI_Returns_Request::STATUS_REJECTED ) {
+				echo '<p style="color:#777;">' . esc_html__( 'Zgłoszenie odrzucone — zwrot środków jest niedostępny.', 'sell-ai-returns' ) . '</p>';
+				if ( ! empty( $done['refunds'] ) ) {
+					echo '<p style="color:#b45309;">&#9888; ' . esc_html__( 'Dla tego zgłoszenia wykonano już zwrot. Odrzucenie zgłoszenia go nie cofa — w razie potrzeby usuń zwrot ręcznie w zamówieniu WooCommerce.', 'sell-ai-returns' ) . '</p>';
+				}
+				echo '</div>';
+				return;
+			}
+
+			if ( ! $order instanceof WC_Order ) {
+				echo '<p style="color:#777;">' . esc_html__( 'Zamówienie powiązane ze zgłoszeniem nie istnieje — zwrot jest niemożliwy.', 'sell-ai-returns' ) . '</p></div>';
+				return;
+			}
+
+			$plan       = SellAI_Returns_Refunds::build_plan( $request, $order );
+			$is_return  = $request->request_type === SellAI_Returns_Request::TYPE_RETURN;
+			$resolution = $request->requested_resolution;
+			$has_lines  = ! empty( array_filter( $plan['lines'], static fn( $l ) => $l['qty_max'] > 0 || $l['amount_max'] > 0 ) );
+			$reasons    = self::reason_labels();
+			$decimals   = wc_get_price_decimals();
+			$money_on   = $settings['amount'];
+			$restock_on = $settings['restock'];
+
+			foreach ( $plan['warnings'] as $warning ) {
+				echo '<p style="color:#b45309;margin:0 0 8px;">&#9888; ' . esc_html( $warning ) . '</p>';
+			}
+			foreach ( (array) ( $plan['notes'] ?? [] ) as $plan_note ) {
+				echo '<p style="color:#1a5276;margin:0 0 8px;">&#9432; ' . esc_html( (string) $plan_note ) . '</p>';
+			}
+
+			if ( ! $has_lines && empty( $plan['shipping'] ) ) {
+				echo '<p style="color:#777;">' . esc_html__( 'Wszystkie pozycje zgłoszenia zostały już zwrócone.', 'sell-ai-returns' ) . '</p></div>';
+				return;
+			}
+			?>
+			<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>" class="sellai-returns-refund-form"
+				data-decimals="<?php echo (int) $decimals; ?>"
+				data-is-return="<?php echo $is_return ? '1' : '0'; ?>">
+				<input type="hidden" name="action" value="sellai_returns_create_refund">
+				<input type="hidden" name="request_id" value="<?php echo absint( $request->id ); ?>">
+				<?php wp_nonce_field( 'sellai_returns_create_refund_' . $request->id ); ?>
+
+				<?php if ( ! $is_return ) : ?>
+					<p>
+						<label for="sr-refund-resolution" style="font-weight:600;margin-right:8px;"><?php esc_html_e( 'Sposób rozpatrzenia reklamacji', 'sell-ai-returns' ); ?></label>
+						<select id="sr-refund-resolution" name="resolution" class="sellai-returns-refund-resolution">
+							<option value=""><?php esc_html_e( '— wybierz —', 'sell-ai-returns' ); ?></option>
+							<option value="<?php echo esc_attr( SellAI_Returns_Request::RESOLUTION_REFUND ); ?>" <?php selected( $resolution, SellAI_Returns_Request::RESOLUTION_REFUND ); ?>><?php esc_html_e( 'Zwrot pieniędzy (odstąpienie od umowy)', 'sell-ai-returns' ); ?></option>
+							<option value="<?php echo esc_attr( SellAI_Returns_Request::RESOLUTION_PRICE_REDUCTION ); ?>" <?php selected( $resolution, SellAI_Returns_Request::RESOLUTION_PRICE_REDUCTION ); ?>><?php esc_html_e( 'Obniżenie ceny (bez zwrotu towaru)', 'sell-ai-returns' ); ?></option>
+							<option value="<?php echo esc_attr( SellAI_Returns_Request::RESOLUTION_REPAIR ); ?>" <?php selected( $resolution, SellAI_Returns_Request::RESOLUTION_REPAIR ); ?>><?php esc_html_e( 'Naprawa', 'sell-ai-returns' ); ?></option>
+							<option value="<?php echo esc_attr( SellAI_Returns_Request::RESOLUTION_REPLACEMENT ); ?>" <?php selected( $resolution, SellAI_Returns_Request::RESOLUTION_REPLACEMENT ); ?>><?php esc_html_e( 'Wymiana towaru', 'sell-ai-returns' ); ?></option>
+						</select>
+					</p>
+					<p class="description sellai-returns-refund-norefund" style="display:none;color:#777;"><?php esc_html_e( 'Przy naprawie i wymianie nie ma zwrotu środków ani przywrócenia stanu.', 'sell-ai-returns' ); ?></p>
+				<?php endif; ?>
+
+				<table class="widefat sellai-returns-refund-table" style="margin-bottom:12px;">
+					<thead><tr>
+						<th><?php esc_html_e( 'Produkt', 'sell-ai-returns' ); ?></th>
+						<th style="width:90px;"><?php esc_html_e( 'Ilość', 'sell-ai-returns' ); ?></th>
+						<th style="width:130px;"><?php esc_html_e( 'Kwota brutto', 'sell-ai-returns' ); ?></th>
+						<th style="width:110px;"><?php esc_html_e( 'Na stan', 'sell-ai-returns' ); ?></th>
+					</tr></thead>
+					<tbody>
+					<?php foreach ( $plan['lines'] as $item_id => $line ) :
+						$disabled = $line['qty_max'] <= 0 && $line['amount_max'] <= 0;
+					?>
+						<tr class="sellai-returns-refund-line" data-unit="<?php echo esc_attr( (string) $line['unit_gross'] ); ?>" data-max="<?php echo esc_attr( (string) $line['amount_max'] ); ?>">
+							<td>
+								<?php echo esc_html( $line['name'] ); ?>
+								<?php if ( isset( $reasons[ $line['reason'] ] ) ) : ?>
+									<br><span style="font-size:11px;color:#1a5276;"><?php echo esc_html( $reasons[ $line['reason'] ] ); ?></span>
+								<?php endif; ?>
+								<?php if ( $disabled ) : ?>
+									<br><span style="font-size:11px;color:#777;"><?php esc_html_e( 'Już zwrócono', 'sell-ai-returns' ); ?></span>
+								<?php endif; ?>
+							</td>
+							<td>
+								<input type="number" class="small-text sellai-returns-refund-qty" name="refund_items[<?php echo absint( $item_id ); ?>][qty]"
+									min="0" max="<?php echo (int) $line['qty_max']; ?>" value="<?php echo (int) $line['qty']; ?>" <?php disabled( $line['qty_max'] <= 0 ); ?>>
+								<span style="font-size:11px;color:#777;">/ <?php echo (int) $line['qty_max']; ?></span>
+							</td>
+							<td>
+								<input type="text" inputmode="decimal" class="small-text sellai-returns-refund-amount" style="width:90px;"
+									name="refund_items[<?php echo absint( $item_id ); ?>][amount]"
+									value="<?php echo esc_attr( wc_format_decimal( $line['amount'], $decimals ) ); ?>" <?php disabled( ! $money_on || $line['amount_max'] <= 0 ); ?>>
+							</td>
+							<td>
+								<?php if ( $line['manages_stock'] ) : ?>
+									<label><input type="checkbox" class="sellai-returns-refund-restock" name="refund_items[<?php echo absint( $item_id ); ?>][restock]" value="1"
+										<?php checked( $line['restock'] ); ?> <?php disabled( ! $restock_on || $line['qty_max'] <= 0 ); ?>> <?php esc_html_e( 'Przywróć', 'sell-ai-returns' ); ?></label>
+								<?php else : ?>
+									<span style="font-size:11px;color:#777;"><?php esc_html_e( 'Bez zarządzania stanem', 'sell-ai-returns' ); ?></span>
+								<?php endif; ?>
+							</td>
+						</tr>
+					<?php endforeach; ?>
+					<?php foreach ( $plan['shipping'] as $ship_id => $ship ) : ?>
+						<tr class="sellai-returns-refund-shipping">
+							<td colspan="2">
+								<label><input type="checkbox" class="sellai-returns-refund-ship-include" name="refund_shipping[<?php echo absint( $ship_id ); ?>][include]" value="1" <?php checked( $ship['include'] ); ?> <?php disabled( ! $money_on ); ?>>
+								<?php
+								/* translators: %s: shipping method name */
+								printf( esc_html__( 'Zwróć koszt dostawy: %s', 'sell-ai-returns' ), esc_html( $ship['name'] ) );
+								?></label>
+								<?php if ( $plan['whole_order_withdrawal'] ) : ?>
+									<br><span style="font-size:11px;color:#777;"><?php esc_html_e( 'Odstąpienie od całego zamówienia — sprzedawca zwraca koszt najtańszej oferowanej dostawy (art. 32 UPK).', 'sell-ai-returns' ); ?></span>
+								<?php endif; ?>
+							</td>
+							<td colspan="2">
+								<input type="text" inputmode="decimal" class="small-text sellai-returns-refund-ship-amount" style="width:90px;"
+									name="refund_shipping[<?php echo absint( $ship_id ); ?>][amount]"
+									value="<?php echo esc_attr( wc_format_decimal( $ship['amount'], $decimals ) ); ?>" <?php disabled( ! $money_on ); ?>>
+							</td>
+						</tr>
+					<?php endforeach; ?>
+					</tbody>
+					<tfoot><tr>
+						<th colspan="2" style="text-align:right;"><?php esc_html_e( 'Razem do zwrotu', 'sell-ai-returns' ); ?></th>
+						<th colspan="2"><strong class="sellai-returns-refund-total" data-currency="<?php echo esc_attr( $currency ); ?>">—</strong></th>
+					</tr></tfoot>
+				</table>
+
+				<p style="font-size:12px;color:#777;">
+					<?php if ( ! $money_on ) : ?>
+						<?php esc_html_e( 'Zwrot kwoty jest wyłączony w ustawieniach — zostanie utworzony refund na 0 zł z ilościami (tylko przywrócenie stanu).', 'sell-ai-returns' ); ?>
+					<?php else : ?>
+						<?php esc_html_e( 'Zwrot zostanie zarejestrowany w WooCommerce jako ręczny — środki przelej klientowi samodzielnie.', 'sell-ai-returns' ); ?>
+						<span class="sa-pill" style="background:#fef3c7;color:#92400e;"><?php esc_html_e( 'Zwrot przez bramkę płatności — wkrótce w Pro', 'sell-ai-returns' ); ?></span>
+					<?php endif; ?>
+				</p>
+
+				<button type="submit" class="button button-primary sellai-returns-delete-link"
+					data-confirm="<?php esc_attr_e( 'Utworzyć zwrot w zamówieniu WooCommerce? Tej operacji nie można cofnąć z poziomu wtyczki.', 'sell-ai-returns' ); ?>">
+					<?php esc_html_e( 'Zwróć środki i przywróć stan', 'sell-ai-returns' ); ?>
+				</button>
+			</form>
+		</div>
+		<?php
+	}
+
 	// ── Page render ───────────────────────────────────────────────────────────
 
 	private static function render_page(
@@ -180,6 +418,8 @@ class SellAI_Returns_Request_Detail {
 					<p><?php esc_html_e( 'Zgłoszenie zaktualizowane.', 'sell-ai-returns' ); ?></p>
 				</div>
 			<?php endif; ?>
+
+			<?php self::render_refund_notices(); ?>
 
 			<?php /* ── Two-column layout ── */ ?>
 			<div class="sellai-returns-detail-layout">
@@ -280,15 +520,7 @@ class SellAI_Returns_Request_Detail {
 										<?php endif; ?>
 										<?php
 										$reason_key    = $prod['reason'] ?? '';
-										$reason_labels = [
-											'defect'           => __( 'Wada / uszkodzenie towaru', 'sell-ai-returns' ),
-											'damage'           => __( 'Uszkodzenie w transporcie', 'sell-ai-returns' ),
-											'wrong_item'       => __( 'Pomyłka — zły towar', 'sell-ai-returns' ),
-											'missing_item'     => __( 'Brakujące elementy / akcesoria', 'sell-ai-returns' ),
-											'not_as_described' => __( 'Niezgodność z opisem', 'sell-ai-returns' ),
-											'mind_change'      => __( 'Zmiana decyzji (odstąpienie)', 'sell-ai-returns' ),
-											'other'            => __( 'Inne', 'sell-ai-returns' ),
-										];
+										$reason_labels = self::reason_labels();
 										if ( ! empty( $reason_key ) && isset( $reason_labels[ $reason_key ] ) ) :
 										?>
 											<div class="sellai-returns-product-meta" style="margin-top:5px;">
@@ -396,6 +628,8 @@ class SellAI_Returns_Request_Detail {
 						</form>
 					</div>
 					<?php endif; ?>
+
+					<?php self::render_refund_panel( $request, $order ); ?>
 
 				<?php do_action( 'sellai_returns_pro_detail_main_bottom', $request ); ?>
 

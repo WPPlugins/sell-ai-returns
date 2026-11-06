@@ -4,7 +4,7 @@ Tags: woocommerce, zwroty, reklamacje, rękojmia, sklep
 Requires at least: 6.4
 Tested up to: 7.1
 Requires PHP: 8.1
-Stable tag: 1.7.1
+Stable tag: 1.8.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -23,6 +23,7 @@ Zwroty i reklamacje w WooCommerce: odstąpienie od umowy, rękojmia i ustawowe t
 * Automatyczne powiadomienia e-mail (klient i sprzedawca)
 * Śledzenie statusów z możliwością dostosowania
 * Integracja z zamówieniami WooCommerce
+* Zwrot środków (refund) i przywracanie stanów magazynowych po uznaniu zgłoszenia — przyciskiem lub automatycznie po zmianie statusu (można wyłączyć, jeśli zwroty obsługujesz w innym narzędziu)
 * Zgodność z HPOS (High-Performance Order Storage)
 * Zgodność z blokami Koszyka i Zamawiania (Cart & Checkout Blocks)
 * **Bez limitu** zgłoszeń zwrotów i reklamacji — brak miesięcznego ograniczenia
@@ -78,6 +79,18 @@ Tak. Każda witryna w sieci ma własne zgłoszenia i ustawienia; tabele tworzą 
 3. Widok szczegółów zgłoszenia
 
 == Changelog ==
+
+= 1.8.0 =
+* Nowość: zwrot środków i przywracanie stanów magazynowych w WooCommerce po uznaniu zgłoszenia (Ustawienia → Zwrot środków i stany). Trzy tryby: wyłączony (domyślnie — np. gdy zwroty obsługujesz w Base. lub ERP), przycisk „Zwróć środki i przywróć stan” w szczegółach zgłoszenia lub automatycznie po zmianie statusu na „Zaakceptowane” albo „Zamknięte”.
+* Refund tworzony przez `wc_create_refund()` z ilościami i kwotami pozycji zgłoszenia (po rabatach, z podziałem na stawki VAT); osobne przełączniki dla zwrotu kwoty i przywracania stanu, przywracanie stanu domyślnie zależne od powodu zwrotu (towar wadliwy i uszkodzony nie wraca na stan; odstąpienie od umowy wraca).
+* Reklamacje: wybór sposobu rozpatrzenia (zwrot pieniędzy, obniżenie ceny, naprawa, wymiana) — przy naprawie i wymianie nie ma zwrotu środków, a tryb automatyczny pomija reklamacje bez decyzji.
+* Odstąpienie od całego zamówienia automatycznie zaznacza zwrot kosztu dostawy (art. 32 UPK).
+* Ochrona przed podwójnym zwrotem: ID zwrotów zapisywane przy zgłoszeniu, uwzględniane częściowe ilości i pozycje zwrócone wcześniej w WooCommerce, blokada przed równoległym wykonaniem.
+* Notatka w zamówieniu i w zgłoszeniu oraz nowy hook `sellai_returns_refund_created` dla integracji magazynowych.
+* Zmiany statusu pobrane z Base. (Pro) domyślnie nie uruchamiają automatycznego zwrotu, by uniknąć podwójnego przywrócenia stanu (wymaga Sell.AI Returns Pro 1.0.2 lub nowszego).
+* Zwrot przez bramkę płatności — wkrótce w wersji Pro.
+* Plan zwrotu przyjmuje `notes` (filtr `sellai_returns_refund_plan`) — Pro pokazuje tu potrącenie kosztu etykiety zwrotnej InPost.
+* Pro: etykiety i kody zwrotu InPost (ShipX — zwrot do Paczkomatu sklepu, Szybkie Zwroty — kod bez drukowania na adres sklepu) — wymaga Sell.AI Returns Pro 1.1.0.
 
 = 1.7.1 =
 * Poprawka: w formularzu zgłoszenia pole „Powód dla tego produktu” pokazuje się tylko przy zaznaczonych produktach (wcześniej było widoczne przy wszystkich produktach zamówienia).
