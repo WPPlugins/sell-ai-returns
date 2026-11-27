@@ -90,12 +90,17 @@ foreach ( $sellai_returns_options as $sellai_returns_option ) {
 delete_transient( 'sellai_returns_monthly_count_cache' );
 delete_site_transient( 'sellai_returns_monthly_count_cache' );
 
-// phpcs:ignore WordPress.DB.DirectDatabaseQuery
-$wpdb->query(
-	"DELETE FROM {$wpdb->options}
-	 WHERE option_name LIKE '_transient_sellai_returns_%'
-	    OR option_name LIKE '_transient_timeout_sellai_returns_%'"
-);
+// Prefixes are escaped with esc_like(): an unescaped "_" is a LIKE wildcard
+// and could match other plugins' options. Only Sell.AI Returns entries go.
+foreach ( [ '_transient_sellai_returns_', '_transient_timeout_sellai_returns_', 'sellai_returns_refund_lock_' ] as $sellai_returns_prefix ) {
+	// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- one-time uninstall cleanup.
+	$wpdb->query(
+		$wpdb->prepare(
+			"DELETE FROM {$wpdb->options} WHERE option_name LIKE %s",
+			$wpdb->esc_like( $sellai_returns_prefix ) . '%'
+		)
+	);
+}
 
 /* ── 4. Delete per-request Base. return_id entries ─────────────── */
 // phpcs:ignore WordPress.DB.DirectDatabaseQuery

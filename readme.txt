@@ -2,83 +2,91 @@
 Contributors: creatywniwsiecipl
 Tags: woocommerce, zwroty, reklamacje, rękojmia, sklep
 Requires at least: 6.4
-Tested up to: 7.1
+Tested up to: 7.2
 Requires PHP: 8.1
-Stable tag: 1.8.0
+Stable tag: 1.8.1
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
-Zwroty i reklamacje w WooCommerce: odstąpienie od umowy, rękojmia i ustawowe terminy według polskiego prawa konsumenckiego.
+Returns and complaints for WooCommerce: online withdrawal from the contract, statutory warranty claims and legal deadlines under Polish consumer law.
 
 == Description ==
 
-**Sell.AI Returns** to kompletny system obsługi zwrotów (odstąpienie od umowy) i reklamacji (rękojmia) dla sklepów WooCommerce, oparty na polskim prawie konsumenckim.
+**Sell.AI Returns** is a complete returns (withdrawal from a distance contract) and complaints (statutory warranty) system for WooCommerce stores, built around Polish consumer law.
 
-= Funkcje w wersji darmowej =
+= Free features =
 
-* **Odstąpienie od umowy online** — klient odstępuje bez podawania przyczyny: wybiera produkty, potwierdza oświadczenie przyciskiem „Potwierdź odstąpienie” i od razu dostaje e-mail z treścią oświadczenia oraz datą i godziną jego złożenia
-* Przycisk odstąpienia w Moim koncie, link w e-mailach zamówienia i na stronie podziękowania (działa także dla klientów bez konta, bez logowania), shortcode `[sellai_withdrawal_link]` do stopki lub menu
-* Formularz reklamacji i innych zgłoszeń (wada, uszkodzenie, pomyłka) ze zdjęciami
-* Panel administracyjny do zarządzania i rozpatrywania zgłoszeń
-* Automatyczne powiadomienia e-mail (klient i sprzedawca)
-* Śledzenie statusów z możliwością dostosowania
-* Integracja z zamówieniami WooCommerce
-* Zwrot środków (refund) i przywracanie stanów magazynowych po uznaniu zgłoszenia — przyciskiem lub automatycznie po zmianie statusu (można wyłączyć, jeśli zwroty obsługujesz w innym narzędziu)
-* Zgodność z HPOS (High-Performance Order Storage)
-* Zgodność z blokami Koszyka i Zamawiania (Cart & Checkout Blocks)
-* **Bez limitu** zgłoszeń zwrotów i reklamacji — brak miesięcznego ograniczenia
+* **Online withdrawal from the contract** – the customer withdraws without giving a reason: picks the products, confirms the statement with a "Confirm withdrawal" button and immediately receives an e-mail with the full statement and the date and time it was submitted
+* Withdrawal button in My Account, a link in the order e-mails and on the thank-you page (also for guests, no login needed) and a `[sellai_withdrawal_link]` shortcode for the footer or menu
+* Complaint form for other issues (defect, transport damage, wrong item) with photo attachments
+* Admin panel for managing and resolving requests
+* Automatic e-mail notifications for the customer and the store
+* Request status tracking
+* Integration with WooCommerce orders
+* Refunds and stock restoration once a request is accepted – with a button or automatically on a status change (can be switched off if you handle refunds in another tool)
+* HPOS (High-Performance Order Storage) compatible
+* Cart and Checkout Blocks compatible
+* **No limits** on the number of return and complaint requests
 
 = Sell.AI Returns Pro =
 
-Przejdź na **Sell.AI Returns Pro**, aby uzyskać funkcje oparte na sztucznej inteligencji oraz integracje:
+Upgrade to **Sell.AI Returns Pro** for AI features and integrations:
 
-* Analiza zgłoszeń przez AI: typ zgłoszenia, ryzyko nadużycia, wstępna ocena prawna i rekomendacja
-* Generowane przez AI szkice odpowiedzi do klienta
-* Wybór dostawcy AI: OpenAI lub Anthropic (własny klucz API)
-* Integracja z Base. — automatyczne tworzenie zwrotów, dwukierunkowa synchronizacja statusów i podsumowanie AI w polu dodatkowym zwrotu
+* AI analysis of requests: request type, abuse risk, preliminary legal assessment and a recommendation
+* AI-drafted replies to the customer
+* Choice of AI provider: OpenAI or Anthropic (your own API key)
+* Base. integration – automatic return creation, two-way status sync and an AI summary in a return extra field
+* InPost return labels and return codes
 
-[Dowiedz się więcej →](https://trysellai.com/zwroty-reklamacje-woocommerce)
+[Learn more →](https://trysellai.com/zwroty-reklamacje-woocommerce)
+
+The plugin interface is in Polish.
 
 == Installation ==
 
-1. Wgraj folder `sell-ai-returns` do katalogu `/wp-content/plugins/`.
-2. Aktywuj wtyczkę w menu Wtyczki w WordPressie.
-3. Upewnij się, że WooCommerce jest zainstalowane i aktywne.
-4. Przejdź do sekcji **Zwroty/Reklamacje** w menu administracyjnym WordPressa.
+1. Upload the `sell-ai-returns` folder to the `/wp-content/plugins/` directory.
+2. Activate the plugin in the Plugins menu in WordPress.
+3. Make sure WooCommerce is installed and active.
+4. Go to **Zwroty/Reklamacje** (Returns/Complaints) in the WordPress admin menu.
 
 == Frequently Asked Questions ==
 
-= Czy wtyczka ma funkcję odstąpienia od umowy online? =
+= Does the plugin support online withdrawal from the contract? =
 
-Tak. Klient może odstąpić od umowy bez podawania przyczyny: z przycisku w Moim koncie, z linku w e-mailu z zamówieniem lub na stronie podziękowania (także bez konta), albo wpisując numer zamówienia i adres e-mail. Po kliknięciu „Potwierdź odstąpienie” otrzymuje potwierdzenie z treścią oświadczenia oraz datą i godziną. Funkcja ma pomóc sklepom obsłużyć wymogi art. 11a dyrektywy 2011/83/UE (wprowadzonego dyrektywą UE 2023/2673) — przed uznaniem konfiguracji sklepu za zgodną z przepisami skonsultuj ją z prawnikiem.
+Yes. The customer can withdraw without giving a reason: from the button in My Account, from the link in the order e-mail or on the thank-you page (also without an account), or by entering the order number and e-mail address. After clicking "Confirm withdrawal" they receive a confirmation with the full statement and its date and time. The feature is meant to help stores meet the requirements of Article 11a of Directive 2011/83/EU (introduced by Directive (EU) 2023/2673) – have a lawyer review your store's setup before treating it as compliant.
 
-= Jak dodać link do odstąpienia od umowy w stopce lub menu? =
+= How do I add a withdrawal link to the footer or menu? =
 
-Wstaw shortcode `[sellai_withdrawal_link]` (np. w bloku „Shortcode” w stopce). Własny napis: `[sellai_withdrawal_link label="Odstąpienie od umowy"]`. Wcześniej wybierz stronę z formularzem w Zwroty → Ustawienia → Wygląd formularza.
+Insert the `[sellai_withdrawal_link]` shortcode (for example in a Shortcode block in the footer). Custom label: `[sellai_withdrawal_link label="Odstąpienie od umowy"]`. First choose the page with the form in Zwroty → Ustawienia → Wygląd formularza (Returns → Settings → Form appearance).
 
-= Na jakich przepisach opiera się wtyczka? =
+= Which laws does the plugin follow? =
 
-Wtyczka obsługuje odstąpienie od umowy zawartej na odległość (art. 27 ustawy o prawach konsumenta) wraz z wyjątkami z art. 38, reklamacje z tytułu rękojmi (art. 556 i nast. Kodeksu cywilnego) oraz 14-dniowy termin na odpowiedź na reklamację. Wtyczka nie zastępuje porady prawnej — regulamin i procedury sklepu warto skonsultować z prawnikiem.
+The plugin handles withdrawal from distance contracts (Article 27 of the Polish Consumer Rights Act) including the exceptions in Article 38, statutory warranty complaints (Article 556 and following of the Polish Civil Code) and the 14-day deadline for responding to a complaint. The plugin is not legal advice – have your terms and procedures reviewed by a lawyer.
 
-= Czy załączniki klientów są chronione? =
+= Are customer attachments protected? =
 
-Tak. Pliki trafiają do katalogu `wp-content/uploads/sellai-returns/` pod losowymi nazwami i są udostępniane wyłącznie obsłudze sklepu oraz klientowi, który złożył zgłoszenie. Na serwerach Apache dostęp bezpośredni blokuje plik `.htaccess`. Na serwerach Nginx dodaj do konfiguracji regułę `location ^~ /wp-content/uploads/sellai-returns/ { deny all; }`.
+Yes. Files are stored in `wp-content/uploads/sellai-returns/` under random names and are available only to store staff and the customer who submitted the request. On Apache servers direct access is blocked by an `.htaccess` file. On Nginx servers add the rule `location ^~ /wp-content/uploads/sellai-returns/ { deny all; }` to your configuration.
 
-= Czy wersja darmowa ma ograniczenia? =
+= Does the free version have limits? =
 
-Nie. Wersja darmowa jest w pełni funkcjonalna i nie ma limitu liczby zgłoszeń zwrotów ani reklamacji.
+No. The free version is fully functional and has no limit on the number of return or complaint requests.
 
-= Czy wtyczka działa w trybie multisite? =
+= Does the plugin work on multisite? =
 
-Tak. Każda witryna w sieci ma własne zgłoszenia i ustawienia; tabele tworzą się przy pierwszym uruchomieniu na danej witrynie. Opcja usuwania danych przy odinstalowaniu czyści dane bieżącej witryny.
+Yes. Each site in the network has its own requests and settings; the tables are created the first time the plugin runs on a site. The "delete data on uninstall" option removes the data of the current site.
 
 == Screenshots ==
 
-1. Formularz zgłoszenia zwrotu widoczny dla klienta
-2. Panel administracyjny — lista zgłoszeń
-3. Widok szczegółów zgłoszenia
+1. Return request form seen by the customer
+2. Admin panel – list of requests
+3. Request detail view
 
 == Changelog ==
+
+= 1.8.1 =
+* Compatibility: tested with WordPress 7.2. "Tested up to" is now declared only in readme.txt, as required by Plugin Check.
+* Fix: uninstall removes only Sell.AI Returns temporary data – name patterns are now escaped, so they can no longer match other plugins' entries. Leftover refund locks are removed too.
+* The plugin description on WordPress.org is now in English (the Polish version is provided as a translation).
 
 = 1.8.0 =
 * Nowość: zwrot środków i przywracanie stanów magazynowych w WooCommerce po uznaniu zgłoszenia (Ustawienia → Zwrot środków i stany). Trzy tryby: wyłączony (domyślnie — np. gdy zwroty obsługujesz w Base. lub ERP), przycisk „Zwróć środki i przywróć stan” w szczegółach zgłoszenia lub automatycznie po zmianie statusu na „Zaakceptowane” albo „Zamknięte”.
