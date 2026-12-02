@@ -412,6 +412,7 @@ class SellAI_Returns_Request_Detail {
 					</h1>
 				</div>
 			</div>
+			<hr class="wp-header-end">
 
 			<?php if ( $updated ) : ?>
 				<div class="notice notice-success is-dismissible">

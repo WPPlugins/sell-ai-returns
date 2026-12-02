@@ -229,6 +229,7 @@ class SellAI_Returns_Settings {
 					<h1><?php esc_html_e( 'Ustawienia', 'sell-ai-returns' ); ?></h1>
 				</div>
 			</div>
+			<hr class="wp-header-end">
 
 			<?php if ( $saved ) : ?>
 				<div class="notice notice-success is-dismissible">

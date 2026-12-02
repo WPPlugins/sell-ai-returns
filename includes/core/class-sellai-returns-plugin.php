@@ -204,7 +204,7 @@ class SellAI_Returns_Plugin {
 
 			<div class="sa-topbar">
 				<div class="sa-topbar-left">
-					<div class="sa-topbar-logo">R</div>
+					<img class="sa-topbar-logo" src="<?php echo esc_url( SELLAI_RETURNS_PLUGIN_URL . 'assets/images/plugin-icon.png' ); ?>" width="36" height="36" alt="" />
 					<div>
 						<h1>
 							Sell.AI Returns
@@ -213,6 +213,7 @@ class SellAI_Returns_Plugin {
 					</div>
 				</div>
 			</div>
+			<hr class="wp-header-end">
 
 			<?php if ( $trashed > 0 ) : ?>
 				<div class="notice notice-success is-dismissible"><p>

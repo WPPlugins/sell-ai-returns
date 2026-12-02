@@ -4,7 +4,7 @@ Tags: woocommerce, zwroty, reklamacje, rękojmia, sklep
 Requires at least: 6.4
 Tested up to: 7.2
 Requires PHP: 8.1
-Stable tag: 1.8.1
+Stable tag: 1.8.2
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -82,6 +82,10 @@ Yes. Each site in the network has its own requests and settings; the tables are 
 3. Request detail view
 
 == Changelog ==
+
+= 1.8.2 =
+* Admin: the plugin icon replaces the "R" letter in the panel header, matching the other Sell.AI plugins.
+* Admin: WordPress notices now appear below the panel header instead of inside it.
 
 = 1.8.1 =
 * Compatibility: tested with WordPress 7.2. "Tested up to" is now declared only in readme.txt, as required by Plugin Check.

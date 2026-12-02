@@ -47,15 +47,10 @@
 .sa-topbar-logo {
 	width: 36px;
 	height: 36px;
-	background: var(--sa-accent);
-	color: #fff;
-	border-radius: 50%;
-	display: flex;
-	align-items: center;
-	justify-content: center;
-	font-weight: 700;
-	font-size: 16px;
+	border-radius: 8px;
+	display: block;
 	flex-shrink: 0;
+	object-fit: cover;
 }
 
 .sa-topbar h1 {
